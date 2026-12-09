@@ -350,7 +350,7 @@ code_evaluate = """
 
             curandState localState = state[index];
 
-            for (int clause = index; clause < CLAUSES; clause += stride) {
+            for (int clause = index; clause < CLAUSES; clause += stride) { // Iterate also over OR and AND alternatives
                 for (int class_id = 0; class_id < CLASSES; ++class_id) {
                     int local_class_sum = class_sum[class_id];
                     if (local_class_sum > THRESHOLD) {
