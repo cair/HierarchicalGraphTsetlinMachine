@@ -495,7 +495,7 @@ code_evaluate = """
                 //clause_X_int[node * MESSAGE_LITERALS + MESSAGE_SIZE + message_bit] = 1;
 
                 if (message_bit >= EDGE_TYPES) {
-                    clause_X_int[node * MESSAGE_LITERALS + message_bit] = 1;
+                    clause_X_int[node * MESSAGE_LITERALS + message_bit] = 0;
                 } else {
                     clause_X_int[node * MESSAGE_LITERALS + message_bit] = 0;
                 }
@@ -534,7 +534,7 @@ code_evaluate = """
                                 int shifted_bit = (bit[bit_index] + edge_type) % MESSAGE_SIZE;
                                 //clause_X_int[destination_node * MESSAGE_LITERALS + shifted_bit] = 1;
                                 //clause_X_int[destination_node * MESSAGE_LITERALS + MESSAGE_SIZE + shifted_bit] = 0;
-                                clause_X_int[EDGE_TYPES + destination_node * MESSAGE_LITERALS + shifted_bit] = 0;
+                                clause_X_int[EDGE_TYPES + destination_node * MESSAGE_LITERALS + shifted_bit] = 1;
                                 clause_X_int[destination_node * MESSAGE_LITERALS + edge_type] = 1;
                             }
                         }
