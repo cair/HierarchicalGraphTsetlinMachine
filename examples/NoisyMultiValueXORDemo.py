@@ -49,7 +49,8 @@ graphs_train = Graphs(
     symbols=symbols,
     hypervector_size=args.hypervector_size,
     hypervector_bits=args.hypervector_bits,
-    double_hashing = args.double_hashing
+    double_hashing = args.double_hashing,
+    one_hot_encoding = args.one_hot_encoding
 )
 
 for graph_id in range(args.number_of_examples):
