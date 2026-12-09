@@ -12,7 +12,6 @@ def default_args(**kwargs):
     parser.add_argument("--number-of-clauses", default=10, type=int)
     parser.add_argument("--T", default=100, type=int)
     parser.add_argument("--s", default=1.0, type=float)
-    parser.add_argument("--number-of-state-bits", default=8, type=int)
     parser.add_argument("--q", default=0.5, type=float)
     parser.add_argument("--depth", default=2, type=int)
     parser.add_argument("--hypervector-size", default=256, type=int)
