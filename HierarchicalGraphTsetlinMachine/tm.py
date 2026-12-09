@@ -413,8 +413,10 @@ class CommonTsetlinMachine():
 		self.initialized = True
 
 	def _init(self, graphs):
+		self.number_of_edge_types = max(1, len(graphs.edge_type_id))
+
 		if self.one_hot_encoding:
-			self.message_size = self.number_of_clauses * max(1, len(graphs.edge_type_id))
+			self.message_size = (self.number_of_clauses + 1) * self.number_of_edge_types
 			for i in range(self.number_of_clauses):
 				self.hypervectors[i, 0] = i * len(graphs.edge_type_id)
 
@@ -423,7 +425,8 @@ class CommonTsetlinMachine():
 		self.number_of_ta_chunks = int((self.number_of_literals-1)//32 + 1)
 
 		self.number_of_message_features = self.message_size
-		self.number_of_message_literals = self.number_of_message_features*2
+#		self.number_of_message_literals = self.number_of_message_features*2
+		self.number_of_message_literals = self.number_of_message_features
 		self.number_of_message_chunks = int((self.number_of_message_literals-1)//32 + 1)
 
 		if self.max_included_literals == None:
@@ -451,6 +454,7 @@ class CommonTsetlinMachine():
 #define MAX_NODES %d
 #define MESSAGE_SIZE %d
 #define MESSAGE_BITS %d
+#define EDGE_TYPES %d
 """ % (
 			self.number_of_outputs,
 			self.number_of_clauses,
@@ -466,6 +470,7 @@ class CommonTsetlinMachine():
 			self.max_number_of_graph_nodes,
 			self.message_size,
 			self.message_bits,
+			self.number_of_edge_types
 		)
 
 		mod_prepare = SourceModule(parameters + kernels.code_header + kernels.code_prepare, no_extern_c=True)

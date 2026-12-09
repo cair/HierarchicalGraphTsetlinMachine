@@ -29,7 +29,8 @@ code_header = """
     #define LA_CHUNKS (((LITERALS-1)/INT_SIZE + 1))
     #define CLAUSE_CHUNKS ((CLAUSES-1)/INT_SIZE + 1)
 
-    #define MESSAGE_LITERALS (MESSAGE_SIZE*2)
+    //#define MESSAGE_LITERALS (MESSAGE_SIZE*2)
+    #define MESSAGE_LITERALS (MESSAGE_SIZE)
     #define MESSAGE_CHUNKS (((MESSAGE_LITERALS-1)/INT_SIZE + 1))
 
     #if (LITERALS % 32 != 0)
@@ -490,8 +491,14 @@ code_evaluate = """
                 int node = node_message_bit / MESSAGE_SIZE;
                 int message_bit = node_message_bit % MESSAGE_SIZE;
 
-                clause_X_int[node * MESSAGE_LITERALS + message_bit] = 0;
-                clause_X_int[node * MESSAGE_LITERALS + MESSAGE_SIZE + message_bit] = 1;
+                //clause_X_int[node * MESSAGE_LITERALS + message_bit] = 0;
+                //clause_X_int[node * MESSAGE_LITERALS + MESSAGE_SIZE + message_bit] = 1;
+
+                if (message_bit >= EDGE_TYPES) {
+                    clause_X_int[node * MESSAGE_LITERALS + message_bit] = 1;
+                } else {
+                    clause_X_int[node * MESSAGE_LITERALS + message_bit] = 0;
+                }
             }
         }
 
@@ -525,8 +532,10 @@ code_evaluate = """
 
                             for (int bit_index = 0; bit_index < MESSAGE_BITS; ++bit_index) {
                                 int shifted_bit = (bit[bit_index] + edge_type) % MESSAGE_SIZE;
-                                clause_X_int[destination_node * MESSAGE_LITERALS + shifted_bit] = 1;
-                                clause_X_int[destination_node * MESSAGE_LITERALS + MESSAGE_SIZE + shifted_bit] = 0;
+                                //clause_X_int[destination_node * MESSAGE_LITERALS + shifted_bit] = 1;
+                                //clause_X_int[destination_node * MESSAGE_LITERALS + MESSAGE_SIZE + shifted_bit] = 0;
+                                clause_X_int[EDGE_TYPES + destination_node * MESSAGE_LITERALS + shifted_bit] = 0;
+                                clause_X_int[destination_node * MESSAGE_LITERALS + edge_type] = 1;
                             }
                         }
                     }
