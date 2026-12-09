@@ -154,9 +154,9 @@ class Graphs():
 
 			X[graph_index + node, chunk] |= (1 << pos)
 
-			#chunk = (k + hypervector_size) // 32
-			#pos = (k + hypervector_size)  % 32
-			#X[graph_index + node, chunk] &= ~(1 << pos)
+			chunk = (k + hypervector_size) // 32
+			pos = (k + hypervector_size)  % 32
+			X[graph_index + node, chunk] &= ~(1 << pos)
 
 	def add_graph_node_property(self, graph_id, node_name, symbol):
 		self._add_graph_node_property(self.hypervectors, self.hypervector_size, self.node_index[graph_id], self.graph_node_id[graph_id][node_name], self.symbol_id[symbol], self.X)
