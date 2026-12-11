@@ -18,9 +18,6 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 
-# This code implements the Convolutional Tsetlin Machine from paper arXiv:1905.09688
-# https://arxiv.org/abs/1905.09688
-
 code_header = """
     #include <curand_kernel.h>
     
@@ -111,7 +108,7 @@ code_update = """
         {
             if (target_sign > 0) {
                 // Type I Feedback
-                for (int la_chunk = 0; la_chunk < MESSAGE_CHUNKS; ++la_chunk) {
+                for (int ta_chunk = 0; ta_chunk < MESSAGE_CHUNKS; ++ta_chunk) {
                     // Generate random bit values
                     unsigned int la_feedback = 0;
                     for (int b = 0; b < INT_SIZE; ++b) {
@@ -122,21 +119,21 @@ code_update = """
 
                     if (clause_output && number_of_include_actions <= MAX_INCLUDED_LITERALS) {
                         #if BOOST_TRUE_POSITIVE_FEEDBACK == 1
-                            inc(ta_state, la_chunk, X[clause_node*MESSAGE_CHUNKS + la_chunk]);
+                            inc(ta_state, ta_chunk, X[clause_node*MESSAGE_CHUNKS + ta_chunk]);
                         #else
-                            inc(ta_state, la_chunk, X[clause_node*MESSAGE_CHUNKS + la_chunk] & (~la_feedback));
+                            inc(ta_state, ta_chunk, X[clause_node*MESSAGE_CHUNKS + ta_chunk] & (~la_feedback));
                         #endif
 
-                        dec(ta_state, la_chunk, (~X[clause_node*MESSAGE_CHUNKS + la_chunk]) & la_feedback);
+                        dec(ta_state, ta_chunk, (~X[clause_node*MESSAGE_CHUNKS + ta_chunk]) & la_feedback);
                     } else {
-                        dec(ta_state, la_chunk, la_feedback);
+                        dec(ta_state, ta_chunk, la_feedback);
                     }
                 }
             } else if (target_sign < 0 && clause_output) {
                 // Type II Feedback
 
-                for (int la_chunk = 0; la_chunk < MESSAGE_CHUNKS; ++la_chunk) {
-                    inc(ta_state, la_chunk, (~X[clause_node*MESSAGE_CHUNKS + la_chunk]) & (~ta_state[la_chunk*STATE_BITS + STATE_BITS - 1]));
+                for (int ta_chunk = 0; ta_chunk < MESSAGE_CHUNKS; ++ta_chunk) {
+                    inc(ta_state, ta_chunk, (~X[clause_node*MESSAGE_CHUNKS + ta_chunk]) & (~ta_state[ta_chunk*STATE_BITS + STATE_BITS - 1]));
                 }
             }
         }
@@ -155,7 +152,7 @@ code_update = """
             if (target_sign > 0) {
 
                 // Type I Feedback
-                for (int la_chunk = 0; la_chunk < TA_CHUNKS; ++la_chunk) {
+                for (int ta_chunk = 0; ta_chunk < TA_CHUNKS; ++ta_chunk) {
                     // Generate random bit values
                     unsigned int la_feedback = 0;
                     for (int b = 0; b < INT_SIZE; ++b) {
@@ -166,21 +163,21 @@ code_update = """
 
                     if (clause_output && number_of_include_actions <= MAX_INCLUDED_LITERALS) {
                         #if BOOST_TRUE_POSITIVE_FEEDBACK == 1
-                            inc(ta_state, la_chunk, X[clause_node*TA_CHUNKS + la_chunk]);
+                            inc(ta_state, ta_chunk, X[clause_node*TA_CHUNKS + ta_chunk]);
                         #else
-                            inc(ta_state, la_chunk, X[clause_node*TA_CHUNKS + la_chunk] & (~la_feedback));
+                            inc(ta_state, ta_chunk, X[clause_node*TA_CHUNKS + ta_chunk] & (~la_feedback));
                         #endif
 
-                        dec(ta_state, la_chunk, (~X[clause_node*TA_CHUNKS + la_chunk]) & la_feedback);
+                        dec(ta_state, ta_chunk, (~X[clause_node*TA_CHUNKS + ta_chunk]) & la_feedback);
                     } else {
-                        dec(ta_state, la_chunk, la_feedback);
+                        dec(ta_state, ta_chunk, la_feedback);
                     }
                 }
             } else if (target_sign < 0 && clause_output) {
                 // Type II Feedback
 
-                for (int la_chunk = 0; la_chunk < TA_CHUNKS; ++la_chunk) {
-                    inc(ta_state, la_chunk, (~X[clause_node*TA_CHUNKS + la_chunk]) & (~ta_state[la_chunk*STATE_BITS + STATE_BITS - 1]));
+                for (int ta_chunk = 0; ta_chunk < TA_CHUNKS; ++ta_chunk) {
+                    inc(ta_state, ta_chunk, (~X[clause_node*TA_CHUNKS + ta_chunk]) & (~ta_state[ta_chunk*STATE_BITS + STATE_BITS - 1]));
                 }
             }
         }
@@ -417,8 +414,8 @@ code_evaluate = """
                         unsigned int *ta_state = ta_block(global_ta_state, clause, or_alternative, TA_CHUNKS);
 
                         unsigned int clause_node_output = 1;      
-                        for (int la_chunk = 0; la_chunk < TA_CHUNKS-1; ++la_chunk) {
-                            if ((ta_state[la_chunk*STATE_BITS + STATE_BITS - 1] & X[node*TA_CHUNKS + la_chunk]) != ta_state[la_chunk*STATE_BITS + STATE_BITS - 1]) {
+                        for (int ta_chunk = 0; ta_chunk < TA_CHUNKS-1; ++ta_chunk) {
+                            if ((ta_state[ta_chunk*STATE_BITS + STATE_BITS - 1] & X[node*TA_CHUNKS + ta_chunk]) != ta_state[ta_chunk*STATE_BITS + STATE_BITS - 1]) {
                                 clause_node_output = 0;
                                 break;
                             }
@@ -465,8 +462,8 @@ code_evaluate = """
                         unsigned int *ta_state = ta_block(global_ta_state, clause, or_alternative, MESSAGE_CHUNKS);
 
                         unsigned int clause_node_output = 1;
-                        for (int la_chunk = 0; la_chunk < MESSAGE_CHUNKS-1; ++la_chunk) {
-                            if ((ta_state[la_chunk*STATE_BITS + STATE_BITS - 1] & X[node*MESSAGE_CHUNKS + la_chunk]) != ta_state[la_chunk*STATE_BITS + STATE_BITS - 1]) {
+                        for (int ta_chunk = 0; ta_chunk < MESSAGE_CHUNKS-1; ++ta_chunk) {
+                            if ((ta_state[ta_chunk*STATE_BITS + STATE_BITS - 1] & X[node*MESSAGE_CHUNKS + ta_chunk]) != ta_state[ta_chunk*STATE_BITS + STATE_BITS - 1]) {
                                 clause_node_output = 0;
                                 break;
                             }
@@ -587,12 +584,14 @@ code_prepare = """
             int stride = blockDim.x * gridDim.x;
 
             for (unsigned long long clause = index; clause < CLAUSES; clause += stride) {
-                unsigned int *ta_state = &global_ta_state[clause*MESSAGE_CHUNKS*STATE_BITS];
-                for (int message_ta_chunk = 0; message_ta_chunk < MESSAGE_CHUNKS; ++message_ta_chunk) {
-                    for (int b = 0; b < STATE_BITS-1; ++b) {
-                        ta_state[message_ta_chunk*STATE_BITS + b] = ~0;
+                for (int or_alternative = 0; or_alternative < OR_ALTERNATIVES, ++or_alternative) {
+                    unsigned int *ta_state = ta_block(global_ta_state, clause, or_alternative, MESSAGE_CHUNKS);
+                    for (int message_ta_chunk = 0; message_ta_chunk < MESSAGE_CHUNKS; ++message_ta_chunk) {
+                        for (int b = 0; b < STATE_BITS-1; ++b) {
+                            ta_state[message_ta_chunk*STATE_BITS + b] = ~0;
+                        }
+                        ta_state[message_ta_chunk*STATE_BITS + STATE_BITS - 1] = 0;
                     }
-                    ta_state[message_ta_chunk*STATE_BITS + STATE_BITS - 1] = 0;
                 }
             }
         }
@@ -613,12 +612,14 @@ code_prepare = """
                     #endif
                 }
 
-                unsigned int *ta_state = &global_ta_state[clause*TA_CHUNKS*STATE_BITS];
-                for (int la_chunk = 0; la_chunk < TA_CHUNKS; ++la_chunk) {
-                    for (int b = 0; b < STATE_BITS-1; ++b) {
-                        ta_state[la_chunk*STATE_BITS + b] = ~0;
+                for (int or_alternative = 0; or_alternative < OR_ALTERNATIVES, ++or_alternative) {
+                    unsigned int *ta_state = ta_block(global_ta_state, clause, or_alternative, TA_CHUNKS);
+                    for (int ta_chunk = 0; ta_chunk < TA_CHUNKS; ++ta_chunk) {
+                        for (int b = 0; b < STATE_BITS-1; ++b) {
+                            ta_state[ta_chunk*STATE_BITS + b] = ~0;
+                        }
+                        ta_state[ta_chunk*STATE_BITS + STATE_BITS - 1] = 0;
                     }
-                    ta_state[la_chunk*STATE_BITS + STATE_BITS - 1] = 0;
                 }
             }
 
