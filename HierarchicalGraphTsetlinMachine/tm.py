@@ -33,7 +33,13 @@ import pycuda.driver as cuda
 import pycuda.autoinit  # noqa: F401
 from pycuda.compiler import SourceModule
 
-g = curandom.XORWOWRandomNumberGenerator() 
+seed = 42
+random.seed(seed)
+np.random.seed(seed)
+g = curandom.XORWOWRandomNumberGenerator(
+    seed_getter=lambda N: gpuarray.to_gpu(np.full(N, seed, dtype=np.int32)))
+
+#g = curandom.XORWOWRandomNumberGenerator() 
 
 class CommonTsetlinMachine():
 	def __init__(
