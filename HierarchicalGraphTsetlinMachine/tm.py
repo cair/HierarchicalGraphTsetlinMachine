@@ -538,8 +538,9 @@ class CommonTsetlinMachine():
 			self.encoded_X_train_gpu = cuda.mem_alloc(graphs.X.nbytes)
 			cuda.memcpy_htod(self.encoded_X_train_gpu, graphs.X)
 
-			self.current_clause_node_output_train_gpu = cuda.mem_alloc(int(self.number_of_or_alternatives * self.number_of_and_alternatives * self.number_of_clauses * graphs.max_number_of_graph_nodes) * 4)
-			self.next_clause_node_output_train_gpu = cuda.mem_alloc(int(self.number_of_or_alternatives * self.number_of_and_alternatives * self.number_of_clauses * graphs.max_number_of_graph_nodes) * 4)
+			self.clause_node_output_train_gpu = []
+			for d in range(self.depth):
+				self.clause_node_output_train_gpu.append(cuda.mem_alloc(int(self.number_of_clauses * graphs.max_number_of_graph_nodes) * 4))
 			
 			self.clause_X_int_train_gpu = cuda.mem_alloc(int(graphs.max_number_of_graph_nodes * self.number_of_message_literals) * 4)
 			
@@ -573,8 +574,7 @@ class CommonTsetlinMachine():
 			number_of_graph_nodes,
 			node_index,
 			edge_index,
-			current_clause_node_output,
-			next_clause_node_output,
+			clause_node_output,
 			node_type,
 			number_of_graph_node_edges,
 			edge,
@@ -594,7 +594,7 @@ class CommonTsetlinMachine():
 			np.int32(graphs.number_of_node_types()),
 			np.int32(number_of_graph_nodes),
 			np.int32(node_index),
-			current_clause_node_output,
+			clause_node_output[0],
 			self.number_of_include_actions,
 			encoded_X
 		)
@@ -615,7 +615,7 @@ class CommonTsetlinMachine():
 				self.block,
 				number_of_graph_nodes,
 				self.hypervectors_gpu,
-				current_clause_node_output,
+				clause_node_output[depth],
 				np.int32(node_index),
 				np.int32(edge_index),
 				number_of_graph_node_edges,
@@ -641,26 +641,22 @@ class CommonTsetlinMachine():
 				np.int32(graphs.number_of_node_types()),
 				np.int32(number_of_graph_nodes),
 				np.int32(node_index),
-				current_clause_node_output,
-				next_clause_node_output,
+				clause_node_output[depth],
+				clause_node_output[depth+1],
 				self.number_of_include_actions,
 				clause_X[depth]
 			)
 
-			tmp = current_clause_node_output
-			current_clause_node_output = next_clause_node_output
-			next_clause_node_output = tmp
-
 		self.evaluate.prepared_call(
 			self.grid,
 			self.block,
-			current_clause_node_output,
+			clause_node_output[self.depth-1],
 			self.clause_weights_gpu,
 			number_of_graph_nodes,
 			self.class_sum_gpu
 		)
 
-		return current_clause_node_output
+		return
 
 	def _fit(self, graphs, encoded_Y, epochs=100, incremental=False):
 		self._init_fit(graphs, encoded_Y, incremental)
@@ -673,13 +669,12 @@ class CommonTsetlinMachine():
 
 				### Inference 
 
-				current_clause_node_output = self._evaluate(
+				self._evaluate(
 					graphs,
 					np.int32(graphs.number_of_graph_nodes[e]),
 					np.int32(graphs.node_index[e]),
 					np.int32(graphs.edge_index[graphs.node_index[e]]),
-					self.current_clause_node_output_train_gpu,
-					self.next_clause_node_output_train_gpu,
+					self.clause_node_output_train_gpu,
 					self.node_type_train_gpu,
 					self.number_of_graph_node_edges_train_gpu,
 					self.edge_train_gpu,
@@ -695,7 +690,7 @@ class CommonTsetlinMachine():
 					self.grid,
 					self.block,
 					g.state,
-					current_clause_node_output,
+					self.clause_node_output_train_gpu[self.depth-1],
 					int(graphs.number_of_graph_nodes[e]),
 					self.clause_node_gpu
 				)
@@ -758,9 +753,10 @@ class CommonTsetlinMachine():
 
 			self.encoded_X_test_gpu = cuda.mem_alloc(graphs.X.nbytes)
 			cuda.memcpy_htod(self.encoded_X_test_gpu, graphs.X)
-
-			self.current_clause_node_output_test_gpu = cuda.mem_alloc(int(self.number_of_or_alternatives * self.number_of_and_alternatives * self.number_of_clauses * graphs.max_number_of_graph_nodes) * 4)
-			self.next_clause_node_output_test_gpu = cuda.mem_alloc(int(self.number_of_or_alternatives * self.number_of_and_alternatives * self.number_of_clauses * graphs.max_number_of_graph_nodes) * 4)
+			
+			self.clause_node_output_test_gpu = []
+			for d in range(self.depth):
+				self.clause_node_output_test_gpu.append(cuda.mem_alloc(int(self.number_of_clauses * graphs.max_number_of_graph_nodes) * 4))
 			
 			self.clause_X_int_test_gpu = cuda.mem_alloc(int(graphs.max_number_of_graph_nodes * self.number_of_message_literals) * 4)
 
@@ -794,8 +790,7 @@ class CommonTsetlinMachine():
 				np.int32(graphs.number_of_graph_nodes[e]),
 				np.int32(graphs.node_index[e]),
 				np.int32(graphs.edge_index[graphs.node_index[e]]),
-				self.current_clause_node_output_test_gpu,
-				self.next_clause_node_output_test_gpu,
+				self.clause_node_output_test_gpu,
 				self.node_type_test_gpu,
 				self.number_of_graph_node_edges_test_gpu,
 				self.edge_test_gpu,
@@ -818,13 +813,12 @@ class CommonTsetlinMachine():
 
 			### Inference
 
-			current_clause_node_output = self._evaluate(
+			self._evaluate(
 				graphs,
 				np.int32(graphs.number_of_graph_nodes[e]),
 				np.int32(graphs.node_index[e]),
 				np.int32(graphs.edge_index[graphs.node_index[e]]),
-				self.current_clause_node_output_test_gpu,
-				self.next_clause_node_output_test_gpu,
+				self.clause_node_output_test_gpu,
 				self.node_type_test_gpu,
 				self.number_of_graph_node_edges_test_gpu,
 				self.edge_test_gpu,
@@ -837,7 +831,7 @@ class CommonTsetlinMachine():
 			self.transform_gpu.prepared_call(
 				self.grid,
 				self.block,
-				current_clause_node_output,
+				self.clause_node_output_test_gpu[self.depth-1],
 				np.int32(graphs.number_of_graph_nodes[e]),
 				transformed_X_sample_gpu,
 			)
@@ -859,13 +853,12 @@ class CommonTsetlinMachine():
 
 			### Inference
 
-			current_clause_node_output = self._evaluate(
+			self._evaluate(
 				graphs,
 				np.int32(graphs.number_of_graph_nodes[e]),
 				np.int32(graphs.node_index[e]),
 				np.int32(graphs.edge_index[graphs.node_index[e]]),
-				self.current_clause_node_output_test_gpu,
-				self.next_clause_node_output_test_gpu,
+				self.clause_node_output_test_gpu,
 				self.node_type_test_gpu,
 				self.number_of_graph_node_edges_test_gpu,
 				self.edge_test_gpu,
@@ -880,7 +873,7 @@ class CommonTsetlinMachine():
 			self.transform_nodewise_gpu.prepared_call(
 				self.grid,
 				self.block,
-				current_clause_node_output,
+				self.clause_node_output_test_gpu[self.depth-1],
 				np.int32(graphs.number_of_graph_nodes[e]),
 				transformed_X_sample_gpu,
 			)

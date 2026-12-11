@@ -393,7 +393,7 @@ code_evaluate = """
             int number_of_node_types,
             int number_of_nodes,
             int graph_index,
-            int *global_clause_node_output,
+            unsigned int *global_clause_node_output,
             int *number_of_include_actions,
             unsigned int *global_X
         )
@@ -407,30 +407,30 @@ code_evaluate = """
                 int clause = clause_node % CLAUSES;
                 int node = clause_node / CLAUSES;
 
-                unsigned int *ta_state = &global_ta_state[clause*LA_CHUNKS*STATE_BITS];
-
-                if (node == 0) {
-                   number_of_include_actions[clause] = count_number_of_include_actions(ta_state);
-                }
-
-                unsigned int clause_node_output = 1;      
+                unsigned int or_alternative_output_mask = 0;
                 if (node_type[graph_index + node] == (clause % number_of_node_types)) {
-                    for (int la_chunk = 0; la_chunk < LA_CHUNKS-1; ++la_chunk) {
-                        if ((ta_state[la_chunk*STATE_BITS + STATE_BITS - 1] & X[node*LA_CHUNKS + la_chunk]) != ta_state[la_chunk*STATE_BITS + STATE_BITS - 1]) {
+                    for (int or_alternative = 0; or_alternative < OR_ALTERNATIVES; ++or_alternative) {
+                        unsigned int *ta_state = &global_ta_state[clause*OR_ALTERNATIVES*LA_CHUNKS*STATE_BITS + or_alternative*LA_CHUNKS*STATE_BITS];
+
+                        unsigned int clause_node_output = 1;      
+                        for (int la_chunk = 0; la_chunk < LA_CHUNKS-1; ++la_chunk) {
+                            if ((ta_state[la_chunk*STATE_BITS + STATE_BITS - 1] & X[node*LA_CHUNKS + la_chunk]) != ta_state[la_chunk*STATE_BITS + STATE_BITS - 1]) {
+                                clause_node_output = 0;
+                                break;
+                            }
+                        }
+
+                        if ((ta_state[(LA_CHUNKS-1)*STATE_BITS + STATE_BITS - 1] & X[node*LA_CHUNKS + LA_CHUNKS-1] & FILTER) != (ta_state[(LA_CHUNKS-1)*STATE_BITS + STATE_BITS - 1] & FILTER)) {
                             clause_node_output = 0;
-                            break;
+                        }
+
+                        if (clause_node_output) {
+                            or_alternative_output_mask |= (1u << or_alternative);
                         }
                     }
-
-                    if ((ta_state[(LA_CHUNKS-1)*STATE_BITS + STATE_BITS - 1] & X[node*LA_CHUNKS + LA_CHUNKS-1] & FILTER) != (ta_state[(LA_CHUNKS-1)*STATE_BITS + STATE_BITS - 1] & FILTER)) {
-                        clause_node_output = 0;
-                    }
-                } else {
-                    clause_node_output = 0;   
                 }
-                
-                
-                global_clause_node_output[clause*number_of_nodes + node] = clause_node_output;
+
+                global_clause_node_output[clause*number_of_nodes + node] = or_alternative_output_mask;
             }
         }
 
@@ -440,8 +440,8 @@ code_evaluate = """
             int number_of_node_types,
             int number_of_nodes,
             int graph_index,
-            int *global_clause_node_output_condition,
-            int *global_clause_node_output,
+            unsigned int *global_clause_node_output_condition,
+            unsigned int *global_clause_node_output,
             int *number_of_include_actions,
             unsigned int *X
         )
@@ -450,32 +450,35 @@ code_evaluate = """
             int stride = blockDim.x * gridDim.x;
 
             for (int clause_node = index; clause_node < CLAUSES*number_of_nodes; clause_node += stride) {
-                int clause = clause_node / number_of_nodes;
-                int node = clause_node % number_of_nodes;
+                int clause = clause_node % CLAUSES;
+                int node = clause_node / CLAUSES;
+        
+                unsigned int previous_or_alternative_output_mask = global_clause_node_output_condition[clause*number_of_nodes + node];
 
-                unsigned int *ta_state = &global_ta_state[clause*MESSAGE_CHUNKS*STATE_BITS];
+                unsigned int or_alternative_output_mask = 0;
+                if (previous_or_alternative_output_mask != 0 && node_type[graph_index + node] == (clause % number_of_node_types)) {
+                    for (int or_alternative = 0; or_alternative < OR_ALTERNATIVES; ++or_alternative) {
+                        unsigned int *ta_state = &global_ta_state[clause*OR_ALTERNATIVES*MESSAGE_CHUNKS*STATE_BITS + or_alternative*MESSAGE_CHUNKS*STATE_BITS];
 
-                if (node == 0) {
-                   number_of_include_actions[clause] += count_number_of_include_actions_message(ta_state);
-                }
+                        unsigned int clause_node_output = 1;
+                        for (int la_chunk = 0; la_chunk < MESSAGE_CHUNKS-1; ++la_chunk) {
+                            if ((ta_state[la_chunk*STATE_BITS + STATE_BITS - 1] & X[node*MESSAGE_CHUNKS + la_chunk]) != ta_state[la_chunk*STATE_BITS + STATE_BITS - 1]) {
+                                clause_node_output = 0;
+                                break;
+                            }
+                        }
 
-                unsigned int clause_node_output = 1;
-                if (node_type[graph_index + node] == (clause % number_of_node_types)) {
-                    for (int la_chunk = 0; la_chunk < MESSAGE_CHUNKS-1; ++la_chunk) {
-                        if ((ta_state[la_chunk*STATE_BITS + STATE_BITS - 1] & X[node*MESSAGE_CHUNKS + la_chunk]) != ta_state[la_chunk*STATE_BITS + STATE_BITS - 1]) {
+                        if ((ta_state[(MESSAGE_CHUNKS-1)*STATE_BITS + STATE_BITS - 1] & X[node*MESSAGE_CHUNKS + MESSAGE_CHUNKS-1] & MESSAGE_FILTER) != (ta_state[(MESSAGE_CHUNKS-1)*STATE_BITS + STATE_BITS - 1] & MESSAGE_FILTER)) {
                             clause_node_output = 0;
-                            break;
+                        }
+
+                        if (clause_node_output) {
+                           or_alternative_output_mask |= (1u << or_alternative);
                         }
                     }
-
-                    if ((ta_state[(MESSAGE_CHUNKS-1)*STATE_BITS + STATE_BITS - 1] & X[node*MESSAGE_CHUNKS + MESSAGE_CHUNKS-1] & MESSAGE_FILTER) != (ta_state[(MESSAGE_CHUNKS-1)*STATE_BITS + STATE_BITS - 1] & MESSAGE_FILTER)) {
-                        clause_node_output = 0;
-                    }
-                } else {
-                    clause_node_output = 0;
                 }
-                    
-                global_clause_node_output[clause*number_of_nodes + node] = global_clause_node_output_condition[clause*number_of_nodes + node] * clause_node_output;
+
+                global_clause_node_output[clause*number_of_nodes + node] = or_alternative_output_mask;
             }
         }
 
