@@ -29,6 +29,7 @@ import numpy as np
 
 import HierarchicalGraphTsetlinMachine.kernels as kernels
 
+import pycuda.gpuarray as gpuarray
 import pycuda.curandom as curandom
 import pycuda.driver as cuda
 import pycuda.autoinit  # noqa: F401
