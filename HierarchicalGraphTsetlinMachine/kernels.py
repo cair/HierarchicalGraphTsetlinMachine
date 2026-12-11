@@ -584,7 +584,7 @@ code_prepare = """
             int stride = blockDim.x * gridDim.x;
 
             for (unsigned long long clause = index; clause < CLAUSES; clause += stride) {
-                for (int or_alternative = 0; or_alternative < OR_ALTERNATIVES, ++or_alternative) {
+                for (int or_alternative = 0; or_alternative < OR_ALTERNATIVES; ++or_alternative) {
                     unsigned int *ta_state = ta_block(global_ta_state, clause, or_alternative, MESSAGE_CHUNKS);
                     for (int message_ta_chunk = 0; message_ta_chunk < MESSAGE_CHUNKS; ++message_ta_chunk) {
                         for (int b = 0; b < STATE_BITS-1; ++b) {
@@ -612,7 +612,7 @@ code_prepare = """
                     #endif
                 }
 
-                for (int or_alternative = 0; or_alternative < OR_ALTERNATIVES, ++or_alternative) {
+                for (int or_alternative = 0; or_alternative < OR_ALTERNATIVES; ++or_alternative) {
                     unsigned int *ta_state = ta_block(global_ta_state, clause, or_alternative, TA_CHUNKS);
                     for (int ta_chunk = 0; ta_chunk < TA_CHUNKS; ++ta_chunk) {
                         for (int b = 0; b < STATE_BITS-1; ++b) {
