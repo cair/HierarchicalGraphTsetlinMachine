@@ -44,16 +44,16 @@ code_header = """
     #else
     #define MESSAGE_FILTER 0xffffffff
     #endif
+
+    __device__ inline unsigned int *ta_block(unsigned int *ta, int clause, int or_alt, int chunks)
+    {
+        return &ta[(clause*OR_ALTERNATIVES + or_alt)*chunks*STATE_BITS];
+    }
 """
 
 code_update = """
     extern "C"
     {
-        __device__ inline unsigned int *ta_block(unsigned int *ta, int clause, int or_alt, int chunks)
-        {
-            return &ta[(clause*OR_ALTERNATIVES + or_alt)*chunks*STATE_BITS];
-        }
-
         // Increment the states of each of those 32 Tsetlin Automata flagged in the active bit vector.
         __device__ inline void inc(unsigned int *ta_state, int chunk, unsigned int active)
         {
