@@ -26,7 +26,7 @@ code_header = """
     
     #define INT_SIZE 32
 
-    #define LA_CHUNKS (((LITERALS-1)/INT_SIZE + 1))
+    #define TA_CHUNKS (((LITERALS-1)/INT_SIZE + 1))
     #define CLAUSE_CHUNKS ((CLAUSES-1)/INT_SIZE + 1)
 
     //#define MESSAGE_LITERALS (MESSAGE_SIZE*2)
@@ -49,6 +49,10 @@ code_header = """
 code_update = """
     extern "C"
     {
+        __device__ inline unsigned int *ta_block(unsigned int *ta, int clause, int or_alt, int chunks)
+        {
+            return &ta[(clause*OR_ALTERNATIVES + or_alt)*chunks*STATE_BITS];
+        }
 
         // Increment the states of each of those 32 Tsetlin Automata flagged in the active bit vector.
         __device__ inline void inc(unsigned int *ta_state, int chunk, unsigned int active)
@@ -151,7 +155,7 @@ code_update = """
             if (target_sign > 0) {
 
                 // Type I Feedback
-                for (int la_chunk = 0; la_chunk < LA_CHUNKS; ++la_chunk) {
+                for (int la_chunk = 0; la_chunk < TA_CHUNKS; ++la_chunk) {
                     // Generate random bit values
                     unsigned int la_feedback = 0;
                     for (int b = 0; b < INT_SIZE; ++b) {
@@ -162,12 +166,12 @@ code_update = """
 
                     if (clause_output && number_of_include_actions <= MAX_INCLUDED_LITERALS) {
                         #if BOOST_TRUE_POSITIVE_FEEDBACK == 1
-                            inc(ta_state, la_chunk, X[clause_node*LA_CHUNKS + la_chunk]);
+                            inc(ta_state, la_chunk, X[clause_node*TA_CHUNKS + la_chunk]);
                         #else
-                            inc(ta_state, la_chunk, X[clause_node*LA_CHUNKS + la_chunk] & (~la_feedback));
+                            inc(ta_state, la_chunk, X[clause_node*TA_CHUNKS + la_chunk] & (~la_feedback));
                         #endif
 
-                        dec(ta_state, la_chunk, (~X[clause_node*LA_CHUNKS + la_chunk]) & la_feedback);
+                        dec(ta_state, la_chunk, (~X[clause_node*TA_CHUNKS + la_chunk]) & la_feedback);
                     } else {
                         dec(ta_state, la_chunk, la_feedback);
                     }
@@ -175,8 +179,8 @@ code_update = """
             } else if (target_sign < 0 && clause_output) {
                 // Type II Feedback
 
-                for (int la_chunk = 0; la_chunk < LA_CHUNKS; ++la_chunk) {
-                    inc(ta_state, la_chunk, (~X[clause_node*LA_CHUNKS + la_chunk]) & (~ta_state[la_chunk*STATE_BITS + STATE_BITS - 1]));
+                for (int la_chunk = 0; la_chunk < TA_CHUNKS; ++la_chunk) {
+                    inc(ta_state, la_chunk, (~X[clause_node*TA_CHUNKS + la_chunk]) & (~ta_state[la_chunk*STATE_BITS + STATE_BITS - 1]));
                 }
             }
         }
@@ -226,11 +230,11 @@ code_update = """
 
             curandState localState = state[index];
 
-            X = &X[graph_index * LA_CHUNKS];
+            X = &X[graph_index * TA_CHUNKS];
 
             // Calculate clause output first
             for (unsigned long long clause = index; clause < CLAUSES; clause += stride) {
-                unsigned int *ta_state = &global_ta_state[clause*LA_CHUNKS*STATE_BITS];
+                unsigned int *ta_state = &global_ta_state[clause*TA_CHUNKS*STATE_BITS];
 
                 for (unsigned long long class_id = 0; class_id < CLASSES; ++class_id) {
                     update_clause(&localState, s, class_clause_update[class_id*CLAUSES + clause], ta_state, clause_node[clause] != -1, clause_node[clause], number_of_include_actions[clause], X);
@@ -264,11 +268,11 @@ code_evaluate = """
         __device__ inline int count_number_of_include_actions(unsigned int *ta_state)
         {
             int number_of_include_actions = 0;
-            for (int k = 0; k < LA_CHUNKS-1; ++k) {
+            for (int k = 0; k < TA_CHUNKS-1; ++k) {
                 unsigned int ta_pos = k*STATE_BITS + STATE_BITS-1;
                 number_of_include_actions += __popc(ta_state[ta_pos]);
             }
-            unsigned int ta_pos = (LA_CHUNKS-1)*STATE_BITS + STATE_BITS-1;
+            unsigned int ta_pos = (TA_CHUNKS-1)*STATE_BITS + STATE_BITS-1;
             number_of_include_actions += __popc(ta_state[ta_pos] & FILTER);
 
             return(number_of_include_actions);
@@ -401,7 +405,7 @@ code_evaluate = """
             int index = blockIdx.x * blockDim.x + threadIdx.x;
             int stride = blockDim.x * gridDim.x;
 
-            unsigned int *X = &global_X[graph_index * LA_CHUNKS];
+            unsigned int *X = &global_X[graph_index * TA_CHUNKS];
 
             for (int clause_node = index; clause_node < CLAUSES*number_of_nodes; clause_node += stride) {
                 int clause = clause_node % CLAUSES;
@@ -410,17 +414,17 @@ code_evaluate = """
                 unsigned int or_alternative_output_mask = 0;
                 if (node_type[graph_index + node] == (clause % number_of_node_types)) {
                     for (int or_alternative = 0; or_alternative < OR_ALTERNATIVES; ++or_alternative) {
-                        unsigned int *ta_state = &global_ta_state[clause*OR_ALTERNATIVES*LA_CHUNKS*STATE_BITS + or_alternative*LA_CHUNKS*STATE_BITS];
+                        unsigned int *ta_state = ta_block(global_ta_state, clause, or_alternative, TA_CHUNKS);
 
                         unsigned int clause_node_output = 1;      
-                        for (int la_chunk = 0; la_chunk < LA_CHUNKS-1; ++la_chunk) {
-                            if ((ta_state[la_chunk*STATE_BITS + STATE_BITS - 1] & X[node*LA_CHUNKS + la_chunk]) != ta_state[la_chunk*STATE_BITS + STATE_BITS - 1]) {
+                        for (int la_chunk = 0; la_chunk < TA_CHUNKS-1; ++la_chunk) {
+                            if ((ta_state[la_chunk*STATE_BITS + STATE_BITS - 1] & X[node*TA_CHUNKS + la_chunk]) != ta_state[la_chunk*STATE_BITS + STATE_BITS - 1]) {
                                 clause_node_output = 0;
                                 break;
                             }
                         }
 
-                        if ((ta_state[(LA_CHUNKS-1)*STATE_BITS + STATE_BITS - 1] & X[node*LA_CHUNKS + LA_CHUNKS-1] & FILTER) != (ta_state[(LA_CHUNKS-1)*STATE_BITS + STATE_BITS - 1] & FILTER)) {
+                        if ((ta_state[(TA_CHUNKS-1)*STATE_BITS + STATE_BITS - 1] & X[node*TA_CHUNKS + TA_CHUNKS-1] & FILTER) != (ta_state[(TA_CHUNKS-1)*STATE_BITS + STATE_BITS - 1] & FILTER)) {
                             clause_node_output = 0;
                         }
 
@@ -458,7 +462,7 @@ code_evaluate = """
                 unsigned int or_alternative_output_mask = 0;
                 if (previous_or_alternative_output_mask != 0 && node_type[graph_index + node] == (clause % number_of_node_types)) {
                     for (int or_alternative = 0; or_alternative < OR_ALTERNATIVES; ++or_alternative) {
-                        unsigned int *ta_state = &global_ta_state[clause*OR_ALTERNATIVES*MESSAGE_CHUNKS*STATE_BITS + or_alternative*MESSAGE_CHUNKS*STATE_BITS];
+                        unsigned int *ta_state = ta_block(global_ta_state, clause, or_alternative, MESSAGE_CHUNKS);
 
                         unsigned int clause_node_output = 1;
                         for (int la_chunk = 0; la_chunk < MESSAGE_CHUNKS-1; ++la_chunk) {
@@ -609,8 +613,8 @@ code_prepare = """
                     #endif
                 }
 
-                unsigned int *ta_state = &global_ta_state[clause*LA_CHUNKS*STATE_BITS];
-                for (int la_chunk = 0; la_chunk < LA_CHUNKS; ++la_chunk) {
+                unsigned int *ta_state = &global_ta_state[clause*TA_CHUNKS*STATE_BITS];
+                for (int la_chunk = 0; la_chunk < TA_CHUNKS; ++la_chunk) {
                     for (int b = 0; b < STATE_BITS-1; ++b) {
                         ta_state[la_chunk*STATE_BITS + b] = ~0;
                     }
@@ -686,7 +690,7 @@ __global__ void get_ta_states(unsigned int *ta_state, unsigned int chunks, unsig
     //
     // Shape:
     // For Clauses:
-    //        (         CLAUSES,        LA_CHUNKS,           STATE_BITS)
+    //        (         CLAUSES,        TA_CHUNKS,           STATE_BITS)
     //        (number of clauses, number of chunks, number of state bits)
     // For Messages:
     //        (         CLAUSES,            MESSAGE_CHUNKS,           STATE_BITS)
@@ -729,7 +733,7 @@ __global__ void get_hyperliterals(unsigned int *ta_state, unsigned int chunks, u
     //
     // Shape:
     // For Clauses:
-    //        (         CLAUSES,        LA_CHUNKS,           STATE_BITS)
+    //        (         CLAUSES,        TA_CHUNKS,           STATE_BITS)
     //        (number of clauses, number of chunks, number of state bits)
     // For Messages:
     //        (         CLAUSES,            MESSAGE_CHUNKS,           STATE_BITS)
