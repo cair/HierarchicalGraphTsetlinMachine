@@ -540,9 +540,9 @@ class CommonTsetlinMachine():
 			self.encoded_X_train_gpu = cuda.mem_alloc(graphs.X.nbytes)
 			cuda.memcpy_htod(self.encoded_X_train_gpu, graphs.X)
 
-			self.clause_node_output_train_gpu = []
-			for d in range(self.depth):
-				self.clause_node_output_train_gpu.append(cuda.mem_alloc(int(self.number_of_clauses * graphs.max_number_of_graph_nodes) * 4))
+			stride = int(self.number_of_clauses * graphs.max_number_of_graph_nodes) * 4
+			self.clause_node_output_train_base = cuda.mem_alloc(self.depth * stride)
+			self.clause_node_output_train_gpu = [int(self.clause_node_output_train_base) + d * stride for d in range(self.depth)]
 			
 			self.clause_X_int_train_gpu = cuda.mem_alloc(int(graphs.max_number_of_graph_nodes * self.number_of_message_literals) * 4)
 			
@@ -755,11 +755,11 @@ class CommonTsetlinMachine():
 
 			self.encoded_X_test_gpu = cuda.mem_alloc(graphs.X.nbytes)
 			cuda.memcpy_htod(self.encoded_X_test_gpu, graphs.X)
-			
-			self.clause_node_output_test_gpu = []
-			for d in range(self.depth):
-				self.clause_node_output_test_gpu.append(cuda.mem_alloc(int(self.number_of_clauses * graphs.max_number_of_graph_nodes) * 4))
-			
+		
+			stride = int(self.number_of_clauses * graphs.max_number_of_graph_nodes) * 4
+			self.clause_node_output_test_base = cuda.mem_alloc(self.depth * stride)
+			self.clause_node_output_test_gpu = [int(self.clause_node_output_test_base) + d * stride for d in range(self.depth)]
+	
 			self.clause_X_int_test_gpu = cuda.mem_alloc(int(graphs.max_number_of_graph_nodes * self.number_of_message_literals) * 4)
 
 			self.clause_X_test_gpu = []
