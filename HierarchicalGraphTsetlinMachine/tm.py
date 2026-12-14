@@ -346,7 +346,6 @@ class CommonTsetlinMachine():
 			"min_y": self.min_y,
 			"max_y": self.max_y,
 			"negative_clauses": self.negative_clauses,  # Set in children classes, should be set in this class.
-			"max_number_of_graph_nodes": self.max_number_of_graph_nodes,
 			# Parameters
 			"number_of_clauses": self.number_of_clauses,
 			"T": self.T,
@@ -392,7 +391,6 @@ class CommonTsetlinMachine():
 		self.min_y = state_dict["min_y"]
 		self.max_y = state_dict["max_y"]
 		self.negative_clauses = state_dict["negative_clauses"]
-		self.max_number_of_graph_nodes = state_dict["max_number_of_graph_nodes"]
 
 		# Message size can change if one-hot encoding is used (when merged)
 		self.message_size = state_dict["message_size"]
@@ -440,8 +438,6 @@ class CommonTsetlinMachine():
 		if self.max_included_literals == None:
 			self.max_included_literals = self.number_of_literals
 
-		self.max_number_of_graph_nodes = graphs.max_number_of_graph_nodes
-
 		self._init_gpu_kernels()
 		self.allocate_gpu_memory()
 		self.initialized = True
@@ -459,7 +455,6 @@ class CommonTsetlinMachine():
 #define Q %f
 #define MAX_INCLUDED_LITERALS %d
 #define NEGATIVE_CLAUSES %d
-#define MAX_NODES %d
 #define MESSAGE_SIZE %d
 #define MESSAGE_BITS %d
 #define EDGE_TYPES %d
@@ -475,7 +470,6 @@ class CommonTsetlinMachine():
 			self.q,
 			self.max_included_literals,
 			self.negative_clauses,
-			self.max_number_of_graph_nodes,
 			self.message_size,
 			self.message_bits,
 			self.number_of_edge_types

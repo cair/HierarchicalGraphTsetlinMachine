@@ -315,20 +315,26 @@ code_evaluate = """
 
             curandState localState = state[index];
 
-            int clause_true_node[MAX_NODES];
-            int clause_true_node_len;
-
             for (int clause = index; clause < CLAUSES; clause += stride) {
-                clause_true_node_len = 0;
+                int number_of_clause_true_nodes = 0;
                 for (int node = 0; node < number_of_nodes; ++node) {
                     if (global_clause_node_output[clause*number_of_nodes + node] > 0) {
-                        clause_true_node[clause_true_node_len] = node;
-                        clause_true_node_len++;
+                        number_of_clause_true_nodes++;
                     }
                 }
 
-                if (clause_true_node_len > 0) {
-                    clause_node[clause] = clause_true_node[curand(&localState) % (clause_true_node_len)];
+                if (number_of_clause_true_nodes > 0) {
+                    int selected_clause_true_node = curand(&localState) % (number_of_clause_true_nodes);
+                    for (int node = 0; node < number_of_nodes; ++node) {
+                        if (global_clause_node_output[clause*number_of_nodes + node] > 0) {
+                            if (selected_clause_true_node == 0) {
+                                clause_node[clause] = node;
+                                break;
+                            } else {
+                                selected_clause_true_node--;
+                            }
+                        } 
+                    }
                 } else {
                     clause_node[clause] = -1;
                 }
