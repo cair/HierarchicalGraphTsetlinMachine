@@ -279,7 +279,8 @@ code_evaluate = """
             unsigned int *global_clause_node_output,
             int *clause_weights,
             int number_of_nodes,
-            int *class_sum
+            int *class_sum,
+            int clause_output_stride
         )
         {
             int index = blockIdx.x * blockDim.x + threadIdx.x;
@@ -288,16 +289,22 @@ code_evaluate = """
             for (int clause = index; clause < CLAUSES; clause += stride) {
                 unsigned int clause_output = 0;
                 for (int k = 0; k < number_of_nodes; ++k) {
-                    if (global_clause_node_output[clause*number_of_nodes + k] != 0) {
-                        clause_output = 1;
-                        break;
+                    if (global_clause_node_output[clause_output_stride*(DEPTH-1) + clause*number_of_nodes + k] != 0) {
+                        int clause_node_output = 1;
+                        for (int d = 0; d < DEPTH; ++d) {
+                            clause_node_output *= __popc(global_clause_node_output[clause_output_stride*d + clause*number_of_nodes + k]);
+                        }
+                    
+                        if (clause_node_output > clause_output) {
+                            clause_output = clause_node_output;
+                        }
                     }
                 }
 
-                if (clause_output) {
+                if (clause_output > 0) {
                     for (int class_id = 0; class_id < CLASSES; ++class_id) {
                         int clause_weight = clause_weights[class_id*CLAUSES + clause];
-                        atomicAdd(&class_sum[class_id], clause_weight);                 
+                        atomicAdd(&class_sum[class_id], clause_weight*clause_output);                 
                     }
                 }
             }
