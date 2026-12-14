@@ -276,7 +276,7 @@ code_evaluate = """
         }
 
         __global__ void evaluate(
-            int *global_clause_node_output,
+            unsigned int *global_clause_node_output,
             int *clause_weights,
             int number_of_nodes,
             int *class_sum
@@ -288,7 +288,7 @@ code_evaluate = """
             for (int clause = index; clause < CLAUSES; clause += stride) {
                 unsigned int clause_output = 0;
                 for (int k = 0; k < number_of_nodes; ++k) {
-                    if (global_clause_node_output[clause*number_of_nodes + k] > 0) {
+                    if (global_clause_node_output[clause*number_of_nodes + k] != 0) {
                         clause_output = 1;
                         break;
                     }
@@ -305,7 +305,7 @@ code_evaluate = """
 
         __global__ void select_clause_node(
             curandState *state,
-            int *global_clause_node_output,
+            unsigned int *global_clause_node_output,
             int number_of_nodes,
             int *clause_node
         )
@@ -316,24 +316,26 @@ code_evaluate = """
             curandState localState = state[index];
 
             for (int clause = index; clause < CLAUSES; clause += stride) {
+                unsigned int *clause_node_output = &global_clause_node_output[clause*number_of_nodes];
+    
                 int number_of_clause_true_nodes = 0;
                 for (int node = 0; node < number_of_nodes; ++node) {
-                    if (global_clause_node_output[clause*number_of_nodes + node] > 0) {
+                    if (clause_node_output[node] != 0) {
                         number_of_clause_true_nodes++;
                     }
                 }
 
                 if (number_of_clause_true_nodes > 0) {
-                    int selected_clause_true_node = curand(&localState) % (number_of_clause_true_nodes);
+                    int selected_clause_true_node = curand(&localState) % number_of_clause_true_nodes;
                     for (int node = 0; node < number_of_nodes; ++node) {
-                        if (global_clause_node_output[clause*number_of_nodes + node] > 0) {
+                        if (clause_node_output[node] != 0) {
                             if (selected_clause_true_node == 0) {
                                 clause_node[clause] = node;
                                 break;
-                            } else {
-                                selected_clause_true_node--;
                             }
-                        } 
+                            
+                            selected_clause_true_node--;
+                        }
                     }
                 } else {
                     clause_node[clause] = -1;
@@ -535,7 +537,7 @@ code_evaluate = """
 
                 int edge_index = global_edge_index;
                 for (int source_node = 0; source_node < number_of_nodes; ++source_node) {
-                    if (global_clause_node_output[clause*number_of_nodes + source_node] > 0) { 
+                    if (global_clause_node_output[clause*number_of_nodes + source_node] != 0) { 
                         for (int i = 0; i < number_of_graph_node_edges[node_index + source_node]; ++i) {
                             int destination_node = edge[(edge_index + i) * 2];
                             int edge_type = edge[(edge_index + i)* 2 + 1];
@@ -638,7 +640,7 @@ code_transform = """
 	extern "C" {
 
 	__global__ void transform(
-        int *global_clause_node_output,
+        unsigned int *global_clause_node_output,
         int number_of_nodes,
         int *transformed_X
     )
@@ -649,7 +651,7 @@ code_transform = """
 		for (int clause = index; clause < CLAUSES; clause += stride) {
 			int clause_output = 0;
 			for (int node = 0; node < number_of_nodes; node++) {
-				if (global_clause_node_output[clause * number_of_nodes + node] > 0) {
+				if (global_clause_node_output[clause * number_of_nodes + node] != 0) {
 					clause_output = 1;
 					break;
 				}
@@ -673,7 +675,7 @@ code_transform = """
 
 		for (int clause = index; clause < CLAUSES; clause += stride) {
 			for (int node = 0; node < number_of_nodes; node++) {
-				transformed_X[clause * number_of_nodes + node] = global_clause_node_output[clause * number_of_nodes+ node] > 0;
+				transformed_X[clause * number_of_nodes + node] = global_clause_node_output[clause * number_of_nodes+ node] != 0;
 			}
 		}
 	}
