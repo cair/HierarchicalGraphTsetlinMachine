@@ -441,6 +441,8 @@ code_evaluate = """
 
             curandState localState = state[index];
 
+            return:
+            
             for (int clause = index; clause < CLAUSES; clause += stride) {
                 for (int class_id = 0; class_id < CLASSES; ++class_id) {
                     int clipped_class_sum = clip_class_sum(class_sum[class_id]);
