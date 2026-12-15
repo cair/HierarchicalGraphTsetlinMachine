@@ -132,6 +132,7 @@ tm = MultiClassGraphTsetlinMachine(
     literal_budget = args.literal_budget,
     double_hashing = args.double_hashing,
     one_hot_encoding = args.one_hot_encoding,
+    seed = args.seed
 )
 
 for i in range(args.epochs):

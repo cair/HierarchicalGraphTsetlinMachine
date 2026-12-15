@@ -150,7 +150,8 @@ tm = MultiClassGraphTsetlinMachine(
     message_bits = args.message_bits,
     one_hot_encoding=True,
     literal_budget = args.literal_budget,
-    double_hashing = args.double_hashing
+    double_hashing = args.double_hashing,
+    seed = args.seed
 )
 
 for i in range(args.epochs):
