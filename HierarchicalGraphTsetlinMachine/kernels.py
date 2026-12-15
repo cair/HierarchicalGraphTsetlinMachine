@@ -27,7 +27,8 @@ code_header = """
     #define CLAUSE_CHUNKS ((CLAUSES-1)/INT_SIZE + 1)
 
     //#define MESSAGE_LITERALS (MESSAGE_SIZE*2)
-    #define MESSAGE_LITERALS (MESSAGE_SIZE)
+    #define MESSAGE_FEATURES (MESSAGE_SIZE + EDGE_TYPES)
+    #define MESSAGE_LITERALS (MESSAGE_SIZE + EDGE_TYPES)
     #define MESSAGE_CHUNKS (((MESSAGE_LITERALS-1)/INT_SIZE + 1))
 
     #if (LITERALS % 32 != 0)
@@ -580,9 +581,9 @@ code_evaluate = """
             int index = blockIdx.x * blockDim.x + threadIdx.x;
             int stride = blockDim.x * gridDim.x;
 
-            for (int node_message_bit = index; node_message_bit < number_of_nodes * MESSAGE_SIZE; node_message_bit += stride) {
-                int node = node_message_bit / MESSAGE_SIZE;
-                int message_bit = node_message_bit % MESSAGE_SIZE;
+            for (int node_message_bit = index; node_message_bit < number_of_nodes * MESSAGE_FEATURES; node_message_bit += stride) {
+                int node = node_message_bit / MESSAGE_FEATURES;
+                int message_bit = node_message_bit % MESSAGE_FEATURES;
 
                 //clause_X_int[node * MESSAGE_LITERALS + message_bit] = 0;
                 //clause_X_int[node * MESSAGE_LITERALS + MESSAGE_SIZE + message_bit] = 1;
@@ -628,7 +629,7 @@ code_evaluate = """
                                 //clause_X_int[destination_node * MESSAGE_LITERALS + shifted_bit] = 1;
                                 //clause_X_int[destination_node * MESSAGE_LITERALS + MESSAGE_SIZE + shifted_bit] = 0;
                                 clause_X_int[EDGE_TYPES + destination_node * MESSAGE_LITERALS + shifted_bit] = 1;
-                                clause_X_int[destination_node * MESSAGE_LITERALS + edge_type] = 1;
+                                clause_X_int[destination_node * MESSAGE_LITERALS + edge_type] = 0;
                             }
                         }
                     }
