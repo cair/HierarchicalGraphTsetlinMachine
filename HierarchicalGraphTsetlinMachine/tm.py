@@ -22,18 +22,18 @@
 # https://arxiv.org/abs/1905.09688
 
 import pickle
+import random
 import sys
 
 import numpy as np
 
 import HierarchicalGraphTsetlinMachine.kernels as kernels
 
+import pycuda.gpuarray as gpuarray
 import pycuda.curandom as curandom
 import pycuda.driver as cuda
 import pycuda.autoinit  # noqa: F401
 from pycuda.compiler import SourceModule
-
-g = curandom.XORWOWRandomNumberGenerator() 
 
 class CommonTsetlinMachine():
 	def __init__(
@@ -44,7 +44,7 @@ class CommonTsetlinMachine():
 			number_of_or_alternatives=1,
 			number_of_and_alternatives=1,
 			q=1.0,
-			max_included_literals=None,
+			literal_budget=None,
 			boost_true_positive_feedback=1,
 			number_of_state_bits=8,
 			depth=1,
@@ -53,7 +53,8 @@ class CommonTsetlinMachine():
 			double_hashing=False,
 			one_hot_encoding=False,
 			grid=(16*13*4,1,1),
-			block=(128,1,1)
+			block=(128,1,1),
+			seed=None
 	):
 		print("Initialization of sparse structure.")
 
@@ -70,7 +71,7 @@ class CommonTsetlinMachine():
 		self.number_of_and_alternatives = number_of_and_alternatives
 
 		self.q = q
-		self.max_included_literals = max_included_literals
+		self.literal_budget = literal_budget
 		self.boost_true_positive_feedback = boost_true_positive_feedback
 
 		self.number_of_state_bits = number_of_state_bits
@@ -91,6 +92,12 @@ class CommonTsetlinMachine():
 		self.message_ta_state = [np.array([])] * (self.depth - 1)
 		self.clause_weights = np.array([])
 
+		self.np_rng = np.random.default_rng(seed)
+		if seed is not None:
+			self.cuda_rng = curandom.XORWOWRandomNumberGenerator(seed_getter=lambda N: gpuarray.to_gpu(self.np_rng.integers(1, 2**30, size=N).astype(np.int32)))
+		else:
+			self.cuda_rng = curandom.XORWOWRandomNumberGenerator() 
+
 		if self.one_hot_encoding:
 			self.message_bits = 1
 			self.hypervectors = np.zeros((self.number_of_clauses, self.message_bits), dtype=np.uint32)
@@ -107,7 +114,7 @@ class CommonTsetlinMachine():
 			indexes = np.arange(self.message_size, dtype=np.uint32)
 			self.hypervectors = np.zeros((self.number_of_clauses, self.message_bits), dtype=np.uint32)
 			for i in range(self.number_of_clauses):
-				self.hypervectors[i,:] = np.random.choice(indexes, size=(self.message_bits), replace=False)
+				self.hypervectors[i,:] = self.np_rng.choice(indexes, size=(self.message_bits), replace=False)
 
 		self.initialized = False
 
@@ -122,7 +129,6 @@ class CommonTsetlinMachine():
 
 		self.class_sum_gpu = cuda.mem_alloc(self.number_of_outputs*4)
 		self.clause_node_gpu = cuda.mem_alloc(int(self.number_of_clauses) * 4)
-		self.number_of_include_actions = cuda.mem_alloc(int(self.number_of_clauses) * 4)
 		self.hypervectors_gpu = cuda.mem_alloc(self.hypervectors.nbytes)
 		cuda.memcpy_htod(self.hypervectors_gpu, self.hypervectors)
 
@@ -338,13 +344,12 @@ class CommonTsetlinMachine():
 			"min_y": self.min_y,
 			"max_y": self.max_y,
 			"negative_clauses": self.negative_clauses,  # Set in children classes, should be set in this class.
-			"max_number_of_graph_nodes": self.max_number_of_graph_nodes,
 			# Parameters
 			"number_of_clauses": self.number_of_clauses,
 			"T": self.T,
 			"s": self.s,
 			"q": self.q,
-			"max_included_literals": self.max_included_literals,
+			"literal_budget": self.literal_budget,
 			"boost_true_positive_feedback": self.boost_true_positive_feedback,
 			"number_of_state_bits": self.number_of_state_bits,
 			"depth": self.depth,
@@ -352,6 +357,7 @@ class CommonTsetlinMachine():
 			"message_bits": self.message_bits,
 			"double_hashing": self.double_hashing,
 			"one_hot_encoding": self.one_hot_encoding,
+			"number_of_edge_types": self.number_of_edge_types
 		}
 
 		# Save to file
@@ -384,7 +390,6 @@ class CommonTsetlinMachine():
 		self.min_y = state_dict["min_y"]
 		self.max_y = state_dict["max_y"]
 		self.negative_clauses = state_dict["negative_clauses"]
-		self.max_number_of_graph_nodes = state_dict["max_number_of_graph_nodes"]
 
 		# Message size can change if one-hot encoding is used (when merged)
 		self.message_size = state_dict["message_size"]
@@ -393,11 +398,13 @@ class CommonTsetlinMachine():
 		self.number_of_features = self.number_of_literals // 2
 		self.number_of_ta_chunks = int((self.number_of_literals - 1) // 32 + 1)
 
-		self.number_of_message_features = self.number_of_message_literals // 2
+		self.number_of_message_features = self.number_of_message_literals
 		self.number_of_message_chunks = int((self.number_of_message_literals - 1) // 32 + 1)
 
-		if self.max_included_literals is None:
-			self.max_included_literals = self.number_of_literals
+		if self.literal_budget is None:
+			self.literal_budget = max(self.number_of_literals, self.number_of_message_literals)
+
+		self.number_of_edge_types = state_dict["number_of_edge_types"]
 
 		# Initialize the gpu kernels and allocate gpu memory
 		self._init_gpu_kernels()
@@ -413,8 +420,10 @@ class CommonTsetlinMachine():
 		self.initialized = True
 
 	def _init(self, graphs):
+		self.number_of_edge_types = max(1, len(graphs.edge_type_id))
+
 		if self.one_hot_encoding:
-			self.message_size = self.number_of_clauses * max(1, len(graphs.edge_type_id))
+			self.message_size = self.number_of_clauses * self.number_of_edge_types
 			for i in range(self.number_of_clauses):
 				self.hypervectors[i, 0] = i * len(graphs.edge_type_id)
 
@@ -422,14 +431,13 @@ class CommonTsetlinMachine():
 		self.number_of_literals = self.number_of_features*2
 		self.number_of_ta_chunks = int((self.number_of_literals-1)//32 + 1)
 
-		self.number_of_message_features = self.message_size
-		self.number_of_message_literals = self.number_of_message_features*2
+		self.number_of_message_features = self.message_size + self.number_of_edge_types
+#		self.number_of_message_literals = self.number_of_message_features*2
+		self.number_of_message_literals = self.number_of_message_features
 		self.number_of_message_chunks = int((self.number_of_message_literals-1)//32 + 1)
 
-		if self.max_included_literals == None:
-			self.max_included_literals = self.number_of_literals
-
-		self.max_number_of_graph_nodes = graphs.max_number_of_graph_nodes
+		if self.literal_budget == None:
+			self.literal_budget = self.number_of_literals
 
 		self._init_gpu_kernels()
 		self.allocate_gpu_memory()
@@ -437,31 +445,45 @@ class CommonTsetlinMachine():
 
 	def _init_gpu_kernels(self):
 		parameters = """
+#define DEPTH %d
 #define CLASSES %d
 #define CLAUSES %d
 #define LITERALS %d
+#define OR_ALTERNATIVES %d
+#define AND_ALTERNATIVES %d
 #define STATE_BITS %d
 #define BOOST_TRUE_POSITIVE_FEEDBACK %d
 #define THRESHOLD %d
 #define Q %f
-#define MAX_INCLUDED_LITERALS %d
+#define LITERAL_BUDGET %d
 #define NEGATIVE_CLAUSES %d
-#define MAX_NODES %d
 #define MESSAGE_SIZE %d
 #define MESSAGE_BITS %d
+#define EDGE_TYPES %d
+#define TA_CHUNKS %d
+#define MESSAGE_FEATURES %d
+#define MESSAGE_LITERALS %d
+#define MESSAGE_CHUNKS %d
 """ % (
+			self.depth,
 			self.number_of_outputs,
 			self.number_of_clauses,
 			self.number_of_literals,
+			self.number_of_or_alternatives,
+			self.number_of_and_alternatives,
 			self.number_of_state_bits,
 			self.boost_true_positive_feedback,
 			self.T,
 			self.q,
-			self.max_included_literals,
+			self.literal_budget,
 			self.negative_clauses,
-			self.max_number_of_graph_nodes,
 			self.message_size,
 			self.message_bits,
+			self.number_of_edge_types,
+			self.number_of_ta_chunks,
+			self.number_of_message_features,
+			self.number_of_message_literals,
+			self.number_of_message_chunks
 		)
 
 		mod_prepare = SourceModule(parameters + kernels.code_header + kernels.code_prepare, no_extern_c=True)
@@ -470,26 +492,26 @@ class CommonTsetlinMachine():
 
 		mod_update = SourceModule(parameters + kernels.code_header + kernels.code_update, no_extern_c=True)
 		self.update = mod_update.get_function("update")
-		self.update.prepare("PfPiiPPPP")
+		self.update.prepare("PfPPPPPiiiPP")
 
 		self.update_message = mod_update.get_function("update_message")
-		self.update_message.prepare("PfPiPPPP")
+		self.update_message.prepare("PfPPPPPiiPP")
 
 		mod_evaluate = SourceModule(parameters + kernels.code_header + kernels.code_evaluate, no_extern_c=True)
 		self.evaluate = mod_evaluate.get_function("evaluate")
-		self.evaluate.prepare("PPiP")
+		self.evaluate.prepare("PPiPi")
 
 		self.select_clause_node = mod_evaluate.get_function("select_clause_node")
 		self.select_clause_node.prepare("PPiP")
 
-		self.select_clause_updates = mod_evaluate.get_function("select_clause_updates")
-		self.select_clause_updates.prepare("PPPPiPP")
+		self.update_weights = mod_evaluate.get_function("update_weights")
+		self.update_weights.prepare("PPPPiP")
 
 		self.calculate_messages = mod_evaluate.get_function("calculate_messages")
-		self.calculate_messages.prepare("PPiiiPPP")
+		self.calculate_messages.prepare("PPiiiPP")
 
 		self.calculate_messages_conditional = mod_evaluate.get_function("calculate_messages_conditional")
-		self.calculate_messages_conditional.prepare("PPiiiPPPP")
+		self.calculate_messages_conditional.prepare("PPiiiPPP")
 
 		self.prepare_messages = mod_evaluate.get_function("prepare_messages")
 		self.prepare_messages.prepare("iP")
@@ -516,12 +538,12 @@ class CommonTsetlinMachine():
 	def _init_fit(self, graphs, encoded_Y, incremental):
 		if not self.initialized:
 			self._init(graphs)
-			self.prepare(g.state, self.ta_state_gpu, self.clause_weights_gpu, self.class_sum_gpu, grid=self.grid, block=self.block)
+			self.prepare(self.cuda_rng.state, self.ta_state_gpu, self.clause_weights_gpu, self.class_sum_gpu, grid=self.grid, block=self.block)
 
 			for depth in range(self.depth-1):
 				self.prepare_message_ta_state(self.message_ta_state_gpu[depth], grid=self.grid, block=self.block)
 		elif incremental == False:
-			self.prepare(g.state, self.ta_state_gpu, self.clause_weights_gpu, self.class_sum_gpu, grid=self.grid, block=self.block)
+			self.prepare(self.cuda_rng.state, self.ta_state_gpu, self.clause_weights_gpu, self.class_sum_gpu, grid=self.grid, block=self.block)
 
 		if not np.array_equal(self.graphs_signature_train, graphs.signature):
 			self.graphs_signature_train = graphs.signature
@@ -529,8 +551,9 @@ class CommonTsetlinMachine():
 			self.encoded_X_train_gpu = cuda.mem_alloc(graphs.X.nbytes)
 			cuda.memcpy_htod(self.encoded_X_train_gpu, graphs.X)
 
-			self.current_clause_node_output_train_gpu = cuda.mem_alloc(int(self.number_of_clauses * graphs.max_number_of_graph_nodes) * 4)
-			self.next_clause_node_output_train_gpu = cuda.mem_alloc(int(self.number_of_clauses * graphs.max_number_of_graph_nodes) * 4)
+			stride = int(self.number_of_clauses * graphs.max_number_of_graph_nodes) * 4
+			self.clause_node_output_train_gpu_base = cuda.mem_alloc(self.depth * stride)
+			self.clause_node_output_train_gpu_array = [int(self.clause_node_output_train_gpu_base) + d * stride for d in range(self.depth)]
 			
 			self.clause_X_int_train_gpu = cuda.mem_alloc(int(graphs.max_number_of_graph_nodes * self.number_of_message_literals) * 4)
 			
@@ -550,8 +573,6 @@ class CommonTsetlinMachine():
 			else:
 				self.edge_train_gpu = cuda.mem_alloc(1)
 
-			self.class_clause_update_gpu = cuda.mem_alloc(int(self.number_of_outputs * self.number_of_clauses) * 4)
-
 		if not np.array_equal(self.encoded_Y, encoded_Y):
 			self.encoded_Y = encoded_Y
 
@@ -564,8 +585,8 @@ class CommonTsetlinMachine():
 			number_of_graph_nodes,
 			node_index,
 			edge_index,
-			current_clause_node_output,
-			next_clause_node_output,
+			clause_node_output_base,
+			clause_node_output_array,
 			node_type,
 			number_of_graph_node_edges,
 			edge,
@@ -585,8 +606,7 @@ class CommonTsetlinMachine():
 			np.int32(graphs.number_of_node_types()),
 			np.int32(number_of_graph_nodes),
 			np.int32(node_index),
-			current_clause_node_output,
-			self.number_of_include_actions,
+			clause_node_output_array[0],
 			encoded_X
 		)
 
@@ -606,7 +626,7 @@ class CommonTsetlinMachine():
 				self.block,
 				number_of_graph_nodes,
 				self.hypervectors_gpu,
-				current_clause_node_output,
+				clause_node_output_array[depth],
 				np.int32(node_index),
 				np.int32(edge_index),
 				number_of_graph_node_edges,
@@ -632,26 +652,23 @@ class CommonTsetlinMachine():
 				np.int32(graphs.number_of_node_types()),
 				np.int32(number_of_graph_nodes),
 				np.int32(node_index),
-				current_clause_node_output,
-				next_clause_node_output,
-				self.number_of_include_actions,
+				clause_node_output_array[depth],
+				clause_node_output_array[depth+1],
 				clause_X[depth]
 			)
 
-			tmp = current_clause_node_output
-			current_clause_node_output = next_clause_node_output
-			next_clause_node_output = tmp
-
+		clause_output_stride = int(self.number_of_clauses * graphs.max_number_of_graph_nodes)
 		self.evaluate.prepared_call(
 			self.grid,
 			self.block,
-			current_clause_node_output,
+			clause_node_output_base,
 			self.clause_weights_gpu,
 			number_of_graph_nodes,
-			self.class_sum_gpu
+			self.class_sum_gpu,
+			clause_output_stride
 		)
 
-		return current_clause_node_output
+		return
 
 	def _fit(self, graphs, encoded_Y, epochs=100, incremental=False):
 		self._init_fit(graphs, encoded_Y, incremental)
@@ -664,13 +681,13 @@ class CommonTsetlinMachine():
 
 				### Inference 
 
-				current_clause_node_output = self._evaluate(
+				self._evaluate(
 					graphs,
 					np.int32(graphs.number_of_graph_nodes[e]),
 					np.int32(graphs.node_index[e]),
 					np.int32(graphs.edge_index[graphs.node_index[e]]),
-					self.current_clause_node_output_train_gpu,
-					self.next_clause_node_output_train_gpu,
+					self.clause_node_output_train_gpu_base,
+					self.clause_node_output_train_gpu_array,
 					self.node_type_train_gpu,
 					self.number_of_graph_node_edges_train_gpu,
 					self.edge_train_gpu,
@@ -685,38 +702,28 @@ class CommonTsetlinMachine():
 				self.select_clause_node.prepared_call(
 					self.grid,
 					self.block,
-					g.state,
-					current_clause_node_output,
+					self.cuda_rng.state,
+					self.clause_node_output_train_gpu_array[self.depth-1],
 					int(graphs.number_of_graph_nodes[e]),
 					self.clause_node_gpu
-				)
-
-				# Select which clauses to update and update weights
-				self.select_clause_updates.prepared_call(
-					self.grid,
-					self.block,
-					g.state,
-					self.clause_weights_gpu,
-					self.class_sum_gpu,
-					self.encoded_Y_gpu,
-					np.int32(e),
-					self.clause_node_gpu,
-					self.class_clause_update_gpu
 				)
 
 				# Update clause Tsetlin automata blocks for layer one
 				self.update.prepared_call(
 					self.grid,
 					self.block,
-					g.state,
+					self.cuda_rng.state,
 					self.s[0],
 					self.ta_state_gpu,
+					self.clause_weights_gpu,
+					self.clause_node_output_train_gpu_array[0],
+					self.class_sum_gpu,
+					self.encoded_Y_gpu,
+					np.int32(e),
 					np.int32(graphs.number_of_graph_nodes[e]),
 					np.int32(graphs.node_index[e]),
 					self.clause_node_gpu,
-					self.number_of_include_actions,
-					self.encoded_X_train_gpu,
-					self.class_clause_update_gpu
+					self.encoded_X_train_gpu
 				)
 
 				# Update clause Tsetlin automata blocks for deeper layers
@@ -724,15 +731,31 @@ class CommonTsetlinMachine():
 					self.update_message.prepared_call(
 						self.grid,
 						self.block,
-						g.state,
+						self.cuda_rng.state,
 						self.s[depth+1],
 						self.message_ta_state_gpu[depth],
+						self.clause_weights_gpu,
+						self.clause_node_output_train_gpu_array[depth+1],
+						self.class_sum_gpu,
+						self.encoded_Y_gpu,
+						np.int32(e),
 						np.int32(graphs.number_of_graph_nodes[e]),
 						self.clause_node_gpu,
-						self.number_of_include_actions,
-						self.clause_X_train_gpu[depth],
-						self.class_clause_update_gpu
+						self.clause_X_train_gpu[depth]
 					)
+
+
+				# Select which clauses to update and update weights
+				self.update_weights.prepared_call(
+					self.grid,
+					self.block,
+					self.cuda_rng.state,
+					self.clause_weights_gpu,
+					self.class_sum_gpu,
+					self.encoded_Y_gpu,
+					np.int32(e),
+					self.clause_node_gpu
+				)
 
 		self.ta_state = np.array([])
 		self.clause_weights = np.array([])
@@ -749,10 +772,11 @@ class CommonTsetlinMachine():
 
 			self.encoded_X_test_gpu = cuda.mem_alloc(graphs.X.nbytes)
 			cuda.memcpy_htod(self.encoded_X_test_gpu, graphs.X)
-
-			self.current_clause_node_output_test_gpu = cuda.mem_alloc(int(self.number_of_clauses * graphs.max_number_of_graph_nodes) * 4)
-			self.next_clause_node_output_test_gpu = cuda.mem_alloc(int(self.number_of_clauses * graphs.max_number_of_graph_nodes) * 4)
-			
+		
+			stride = int(self.number_of_clauses * graphs.max_number_of_graph_nodes) * 4
+			self.clause_node_output_test_gpu_base = cuda.mem_alloc(self.depth * stride)
+			self.clause_node_output_test_gpu_array = [int(self.clause_node_output_test_gpu_base) + d * stride for d in range(self.depth)]
+	
 			self.clause_X_int_test_gpu = cuda.mem_alloc(int(graphs.max_number_of_graph_nodes * self.number_of_message_literals) * 4)
 
 			self.clause_X_test_gpu = []
@@ -785,8 +809,8 @@ class CommonTsetlinMachine():
 				np.int32(graphs.number_of_graph_nodes[e]),
 				np.int32(graphs.node_index[e]),
 				np.int32(graphs.edge_index[graphs.node_index[e]]),
-				self.current_clause_node_output_test_gpu,
-				self.next_clause_node_output_test_gpu,
+				self.clause_node_output_test_gpu_base,
+				self.clause_node_output_test_gpu_array,
 				self.node_type_test_gpu,
 				self.number_of_graph_node_edges_test_gpu,
 				self.edge_test_gpu,
@@ -809,13 +833,13 @@ class CommonTsetlinMachine():
 
 			### Inference
 
-			current_clause_node_output = self._evaluate(
+			self._evaluate(
 				graphs,
 				np.int32(graphs.number_of_graph_nodes[e]),
 				np.int32(graphs.node_index[e]),
 				np.int32(graphs.edge_index[graphs.node_index[e]]),
-				self.current_clause_node_output_test_gpu,
-				self.next_clause_node_output_test_gpu,
+				self.clause_node_output_test_gpu_base,
+				self.clause_node_output_test_gpu_array,
 				self.node_type_test_gpu,
 				self.number_of_graph_node_edges_test_gpu,
 				self.edge_test_gpu,
@@ -828,7 +852,7 @@ class CommonTsetlinMachine():
 			self.transform_gpu.prepared_call(
 				self.grid,
 				self.block,
-				current_clause_node_output,
+				self.clause_node_output_test_gpu_array[self.depth-1],
 				np.int32(graphs.number_of_graph_nodes[e]),
 				transformed_X_sample_gpu,
 			)
@@ -850,13 +874,13 @@ class CommonTsetlinMachine():
 
 			### Inference
 
-			current_clause_node_output = self._evaluate(
+			self._evaluate(
 				graphs,
 				np.int32(graphs.number_of_graph_nodes[e]),
 				np.int32(graphs.node_index[e]),
 				np.int32(graphs.edge_index[graphs.node_index[e]]),
-				self.current_clause_node_output_test_gpu,
-				self.next_clause_node_output_test_gpu,
+				self.clause_node_output_test_gpu_base,
+				self.clause_node_output_test_gpu_array,
 				self.node_type_test_gpu,
 				self.number_of_graph_node_edges_test_gpu,
 				self.edge_test_gpu,
@@ -871,7 +895,7 @@ class CommonTsetlinMachine():
 			self.transform_nodewise_gpu.prepared_call(
 				self.grid,
 				self.block,
-				current_clause_node_output,
+				self.clause_node_output_test_gpu_array[self.depth-1],
 				np.int32(graphs.number_of_graph_nodes[e]),
 				transformed_X_sample_gpu,
 			)
@@ -893,43 +917,8 @@ class MultiClassGraphTsetlinMachine(CommonTsetlinMachine):
 	This class ...
 	"""
 	
-	def __init__(
-			self,
-			number_of_clauses,
-			T,
-			s,
-			number_of_or_alternatives=1,
-			number_of_and_alternatives=1,
-			q=1.0,
-			max_included_literals=None,
-			boost_true_positive_feedback=1,
-			number_of_state_bits=8,
-			depth=1,
-			message_size=256,
-			message_bits=2,
-			double_hashing=False,
-			one_hot_encoding=False,
-			grid=(16*13*4,1,1),
-			block=(128,1,1)
-	):
-		super().__init__(
-			number_of_clauses,
-			T,
-			s,
-			number_of_or_alternatives=number_of_or_alternatives,
-			number_of_and_alternatives=number_of_and_alternatives,
-			q=q,
-			max_included_literals=max_included_literals,
-			boost_true_positive_feedback=boost_true_positive_feedback,
-			number_of_state_bits=number_of_state_bits,
-			depth=depth,
-			message_size=message_size,
-			message_bits=message_bits,
-			double_hashing=double_hashing,
-			one_hot_encoding=one_hot_encoding,
-			grid=grid,
-			block=block
-		)
+	def __init__(self, *args, **kwargs):
+		super().__init__(*args, **kwargs)
 		self.negative_clauses = 1
 
 	def fit(self, graphs, Y, epochs=100, incremental=False):
@@ -955,43 +944,8 @@ class MultiOutputGraphTsetlinMachine(CommonTsetlinMachine):
 	This class implements the MultiOuput GTM...
 	"""
 
-	def __init__(
-		self,
-		number_of_clauses,
-		T,
-		s,
-		number_of_or_alternatives=1,
-		number_of_and_alternatives=1,
-		q=1.0,
-		max_included_literals=None,
-		boost_true_positive_feedback=1,
-		number_of_state_bits=8,
-		depth=1,
-		message_size=256,
-		message_bits=2,
-		double_hashing=False,
-		one_hot_encoding=False,
-		grid=(16*13*4, 1, 1),
-		block=(128, 1, 1),
-	):
-		super().__init__(
-			number_of_clauses,
-			T,
-			s,
-			number_of_or_alternatives=number_of_or_alternatives,
-			number_of_and_alternatives=number_of_and_alternatives,
-			q=q,
-			max_included_literals=max_included_literals,
-			boost_true_positive_feedback=boost_true_positive_feedback,
-			number_of_state_bits=number_of_state_bits,
-			depth=depth,
-			message_size=message_size,
-			message_bits=message_bits,
-			double_hashing=double_hashing,
-			one_hot_encoding=one_hot_encoding,
-			grid=grid,
-			block=block
-		)
+	def __init__(self, *args, **kwargs):
+		super().__init__(*args, **kwargs)
 		self.negative_clauses = 1
 
 	def fit(self, graphs, Y, epochs=100, incremental=False):
@@ -1013,43 +967,8 @@ class MultiOutputGraphTsetlinMachine(CommonTsetlinMachine):
 		return preds
 
 class GraphTsetlinMachine(CommonTsetlinMachine):
-	def __init__(
-			self,
-			number_of_clauses,
-			T,
-			s,
-			number_of_or_alternatives=1,
-			number_of_and_alternatives=1,
-			q=1.0,
-			max_included_literals=None,
-			boost_true_positive_feedback=1,
-			number_of_state_bits=8,
-			depth=1,
-			message_size=256,
-			message_bits=2,
-			double_hashing=False,
-			one_hot_encoding=False,
-			grid=(16*13*4,1,1),
-			block=(128,1,1)
-	):
-		super().__init__(
-			number_of_clauses,
-			T,
-			s,
-			number_of_or_alternatives=number_of_or_alternatives,
-			number_of_and_alternatives=number_of_and_alternatives,
-			q=q,
-			max_included_literals=max_included_literals,
-			boost_true_positive_feedback=boost_true_positive_feedback,
-			number_of_state_bits=number_of_state_bits,
-			depth=depth,
-			message_size=message_size,
-			message_bits=message_bits,
-			double_hashing=double_hashing,
-			one_hot_encoding=one_hot_encoding,
-			grid=grid,
-			block=block
-		)
+	def __init__(self, *args, **kwargs):
+		super().__init__(*args, **kwargs)
 		self.negative_clauses = 1
 
 	def fit(self, graphs, Y):

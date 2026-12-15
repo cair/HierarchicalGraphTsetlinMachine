@@ -1,7 +1,7 @@
-from GraphTsetlinMachine.graphs import Graphs
+from HierarchicalGraphTsetlinMachine.graphs import Graphs
 import numpy as np
 from scipy.sparse import csr_matrix
-from GraphTsetlinMachine.tm import MultiClassGraphTsetlinMachine
+from HierarchicalGraphTsetlinMachine.tm import MultiClassGraphTsetlinMachine
 from time import time
 import argparse
 import random
@@ -23,8 +23,9 @@ def default_args(**kwargs):
     parser.add_argument("--noise", default=0.01, type=float)
     parser.add_argument("--number-of-values", default=2, type=int)
     parser.add_argument("--number-of-examples", default=10000, type=int)
-    parser.add_argument("--max-included-literals", default=4, type=int)
-    parser.add_argument("--number-of-state-bits", default=10, type=int)
+    parser.add_argument("--literal-budget", default=4, type=int)
+    parser.add_argument('--one-hot-encoding', dest='one_hot_encoding', default=False, action='store_true')
+    parser.add_argument("--seed", default=32, type=int)
 
     args = parser.parse_args()
     for key, value in kwargs.items():
@@ -49,7 +50,8 @@ graphs_train = Graphs(
     symbols=symbols,
     hypervector_size=args.hypervector_size,
     hypervector_bits=args.hypervector_bits,
-    double_hashing = args.double_hashing
+    double_hashing = args.double_hashing,
+    one_hot_encoding = args.one_hot_encoding
 )
 
 for graph_id in range(args.number_of_examples):
@@ -139,8 +141,10 @@ tm = MultiClassGraphTsetlinMachine(
     depth = args.depth,
     message_size = args.message_size,
     message_bits = args.message_bits,
-    max_included_literals = args.max_included_literals,
-    double_hashing = args.double_hashing
+    literal_budget = args.literal_budget,
+    double_hashing = args.double_hashing,
+    one_hot_encoding = args.one_hot_encoding,
+    seed = args.seed
 )
 
 for i in range(args.epochs):
@@ -156,26 +160,26 @@ for i in range(args.epochs):
 
     print("%d %.2f %.2f %.2f %.2f" % (i, result_train, result_test, stop_training-start_training, stop_testing-start_testing))
 
-weights = tm.get_state()[1].reshape(2, -1)
-for i in range(tm.number_of_clauses):
-        print("Clause #%d W:(%d %d)" % (i, weights[0,i], weights[1,i]), end=' ')
-        l = []
-        for k in range(args.hypervector_size * 2):
-            if tm.ta_action(0, i, k):
-                if k < args.hypervector_size:
-                    l.append("x%d" % (k))
-                else:
-                    l.append("NOT x%d" % (k - args.hypervector_size))
+# weights = tm.get_state()[1].reshape(2, -1)
+# for i in range(tm.number_of_clauses):
+#         print("Clause #%d W:(%d %d)" % (i, weights[0,i], weights[1,i]), end=' ')
+#         l = []
+#         for k in range(args.hypervector_size * 2):
+#             if tm.ta_action(0, i, k):
+#                 if k < args.hypervector_size:
+#                     l.append("x%d" % (k))
+#                 else:
+#                     l.append("NOT x%d" % (k - args.hypervector_size))
 
-        # for k in range(args.message_size * 2):
-        #     if tm.ta_action(1, i, k):
-        #         if k < args.message_size:
-        #             l.append("c%d" % (k))
-        #         else:
-        #             l.append("NOT c%d" % (k - args.message_size))
+#         # for k in range(args.message_size * 2):
+#         #     if tm.ta_action(1, i, k):
+#         #         if k < args.message_size:
+#         #             l.append("c%d" % (k))
+#         #         else:
+#         #             l.append("NOT c%d" % (k - args.message_size))
 
-        print(" AND ".join(l))
+#         print(" AND ".join(l))
 
-print(graphs_test.hypervectors)
-print(tm.hypervectors)
-print(graphs_test.edge_type_id)
+# print(graphs_test.hypervectors)
+# print(tm.hypervectors)
+# print(graphs_test.edge_type_id)

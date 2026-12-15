@@ -1,7 +1,7 @@
-from GraphTsetlinMachine.graphs import Graphs
+from HierarchicalGraphTsetlinMachine.graphs import Graphs
 import numpy as np
 from scipy.sparse import csr_matrix
-from GraphTsetlinMachine.tm import MultiClassGraphTsetlinMachine
+from HierarchicalGraphTsetlinMachine.tm import MultiClassGraphTsetlinMachine
 from time import time
 import argparse
 import random
@@ -20,6 +20,7 @@ def default_args(**kwargs):
     parser.add_argument("--number-of-clauses", default=200, type=int)
     parser.add_argument("--T", default=2000, type=int)
     parser.add_argument("--s", default=1.0, type=float)
+    parser.add_argument("--number-of-or-alternatives", default=1, type=int)
     parser.add_argument("--number-of-state-bits", default=8, type=int)
     parser.add_argument("--depth", default=2, type=int)
     parser.add_argument("--hypervector-size", default=1024, type=int)
@@ -29,7 +30,9 @@ def default_args(**kwargs):
     parser.add_argument('--double-hashing', dest='double_hashing', default=False, action='store_true')
     parser.add_argument("--noise", default=0.01, type=float)
     parser.add_argument("--number-of-examples", default=5000, type=int)
-    parser.add_argument("--max-included-literals", default=32, type=int)
+    parser.add_argument("--literal-budget", default=32, type=int)
+    parser.add_argument('--one-hot-encoding', dest='one_hot_encoding', default=False, action='store_true')
+    parser.add_argument("--seed", default=32, type=int)
 
     args = parser.parse_args()
     for key, value in kwargs.items():
@@ -140,12 +143,15 @@ tm = MultiClassGraphTsetlinMachine(
     args.number_of_clauses,
     args.T,
     args.s,
+    number_of_or_alternatives = args.number_of_or_alternatives,
     number_of_state_bits = args.number_of_state_bits,
     depth = args.depth,
     message_size = args.message_size,
     message_bits = args.message_bits,
-    max_included_literals = args.max_included_literals,
-    double_hashing = args.double_hashing
+    one_hot_encoding=True,
+    literal_budget = args.literal_budget,
+    double_hashing = args.double_hashing,
+    seed = args.seed
 )
 
 for i in range(args.epochs):

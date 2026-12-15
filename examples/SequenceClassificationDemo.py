@@ -1,7 +1,7 @@
-from GraphTsetlinMachine.graphs import Graphs
+from HierarchicalGraphTsetlinMachine.graphs import Graphs
 import numpy as np
 from scipy.sparse import csr_matrix
-from GraphTsetlinMachine.tm import MultiClassGraphTsetlinMachine
+from HierarchicalGraphTsetlinMachine.tm import MultiClassGraphTsetlinMachine
 from time import time
 import argparse
 
@@ -11,6 +11,7 @@ def default_args(**kwargs):
     parser.add_argument("--number-of-clauses", default=60, type=int)
     parser.add_argument("--T", default=600, type=int)
     parser.add_argument("--s", default=1.0, type=float)
+    parser.add_argument("--number-of-or-alternatives", default=1, type=int)
     parser.add_argument("--number-of-state-bits", default=8, type=int)
     parser.add_argument("--depth", default=3, type=int)
     parser.add_argument("--hypervector-size", default=256, type=int)
@@ -23,7 +24,8 @@ def default_args(**kwargs):
     parser.add_argument("--number-of-examples", default=40000, type=int)
     parser.add_argument("--number-of-classes", default=3, type=int)
     parser.add_argument("--max-sequence-length", default=10, type=int)
-    parser.add_argument("--max-included-literals", default=4, type=int)
+    parser.add_argument("--literal-budget", default=None, type=int)
+    parser.add_argument("--seed", default=32, type=int)
 
     args = parser.parse_args()
     for key, value in kwargs.items():
@@ -122,13 +124,15 @@ tm = MultiClassGraphTsetlinMachine(
     args.number_of_clauses,
     args.T,
     args.s,
+    number_of_or_alternatives = args.number_of_or_alternatives,
     number_of_state_bits = args.number_of_state_bits,
     depth = args.depth,
     message_size = args.message_size,
     message_bits = args.message_bits,
-    max_included_literals = args.max_included_literals,
+    literal_budget = args.literal_budget,
     double_hashing = args.double_hashing,
-    one_hot_encoding = args.one_hot_encoding
+    one_hot_encoding = args.one_hot_encoding,
+    seed = args.seed
 )
 
 for i in range(args.epochs):
