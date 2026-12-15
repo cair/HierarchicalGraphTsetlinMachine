@@ -277,9 +277,9 @@ code_update = """
                     
                     float local_update_p = 1.0;
                     
-                    if (clause_node[clause] != -1) {
-                        local_update_p *= 1.0 / true_or_alternatives;
-                    }
+                    //if (clause_node[clause] != -1) {
+                    //    local_update_p *= 1.0 / true_or_alternatives;
+                    //}
 
                     //if (feedback > 0 && (clause_node[clause] != -1) && (global_clause_node_output[clause*number_of_nodes + clause_node[clause]] & (1u << or_alternative))) {
                     //    local_update_p *= 1.0 / true_or_alternatives;
@@ -356,9 +356,9 @@ code_update = """
                  
                     float local_update_p = 1.0;
 
-                    if (clause_node[clause] != -1) {
-                        local_update_p *= 1.0 / true_or_alternatives;
-                    }
+                    //if (clause_node[clause] != -1) {
+                    //    local_update_p *= 1.0 / true_or_alternatives;
+                    //}
                     
 //                    if (feedback > 0 && (clause_node[clause] != -1) && (global_clause_node_output[clause*number_of_nodes + clause_node[clause]] & (1u << or_alternative))) {
 //                        local_update_p *= 1.0 / true_or_alternatives;
