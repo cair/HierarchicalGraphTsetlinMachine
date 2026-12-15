@@ -380,7 +380,8 @@ code_evaluate = """
                     if (global_clause_node_output[clause_output_stride*(DEPTH-1) + clause*number_of_nodes + k] != 0) {
                         int clause_node_output = 1;
                         for (int d = 0; d < DEPTH; ++d) {
-                            clause_node_output *= __popc(global_clause_node_output[clause_output_stride*d + clause*number_of_nodes + k]);
+                            //clause_node_output *= __popc(global_clause_node_output[clause_output_stride*d + clause*number_of_nodes + k]);
+                            clause_node_output *= global_clause_node_output[clause_output_stride*d + clause*number_of_nodes + k] != 0;
                         }
                     
                         if (clause_node_output > clause_output) {
