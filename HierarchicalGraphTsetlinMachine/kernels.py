@@ -618,11 +618,11 @@ code_evaluate = """
 
                             for (int bit_index = 0; bit_index < MESSAGE_BITS; ++bit_index) {
                                 int shifted_bit = (bit[bit_index] + edge_type) % MESSAGE_SIZE;
-                                //clause_X_int[EDGE_TYPES + destination_node * MESSAGE_LITERALS + shifted_bit] = 1;
-                                clause_X_int[EDGE_TYPES + destination_node * MESSAGE_LITERALS + MESSAGE_FEATURES + shifted_bit] = 0;
+                                clause_X_int[EDGE_TYPES + destination_node * MESSAGE_LITERALS + shifted_bit] = 1;
+                                //clause_X_int[EDGE_TYPES + destination_node * MESSAGE_LITERALS + MESSAGE_FEATURES + shifted_bit] = 0;
 
-                                //clause_X_int[destination_node * MESSAGE_LITERALS + edge_type] = 1;
-                                clause_X_int[destination_node * MESSAGE_LITERALS + MESSAGE_FEATURES + edge_type] = 0;
+                                clause_X_int[destination_node * MESSAGE_LITERALS + edge_type] = 1;
+                                //clause_X_int[destination_node * MESSAGE_LITERALS + MESSAGE_FEATURES + edge_type] = 0;
                                 
                                 //clause_X_int[EDGE_TYPES + destination_node * MESSAGE_LITERALS + shifted_bit] = 1;
                                 //clause_X_int[destination_node * MESSAGE_LITERALS + edge_type] = 0;
