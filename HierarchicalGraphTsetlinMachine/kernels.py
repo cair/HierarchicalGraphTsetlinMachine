@@ -269,10 +269,12 @@ code_update = """
                     true_or_alternatives = __popc(global_clause_node_output[clause*number_of_nodes + clause_node[clause]]);
                 }
 
-                int firing_on_the_same_node = 0;
-                for (int other_clause = 0; other_clause < CLAUSES; ++other_clause) {
-                    if (clause_node[clause] == clause_node[other_clause]) {
-                        ++firing_on_the_same_node;
+                int firing_on_the_same_node = 1;
+                if (clause_node[clause] != -1) {
+                    for (int other_clause = 0; other_clause < CLAUSES; ++other_clause) {
+                        if (clause != other_clause && clause_node[clause] == clause_node[other_clause]) {
+                            ++firing_on_the_same_node;
+                        }
                     }
                 }
 
@@ -354,11 +356,13 @@ code_update = """
                 if (clause_node[clause] != -1) {
                     true_or_alternatives = __popc(global_clause_node_output[clause*number_of_nodes + clause_node[clause]]);
                 }
-
-                int firing_on_the_same_node = 0;
-                for (int other_clause = 0; other_clause < CLAUSES; ++other_clause) {
-                    if (clause_node[clause] == clause_node[other_clause]) {
-                        ++firing_on_the_same_node;
+                
+                int firing_on_the_same_node = 1;
+                if (clause_node[clause] != -1) {
+                    for (int other_clause = 0; other_clause < CLAUSES; ++other_clause) {
+                        if (clause != other_clause && clause_node[clause] == clause_node[other_clause]) {
+                            ++firing_on_the_same_node;
+                        }
                     }
                 }
 
