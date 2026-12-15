@@ -52,7 +52,7 @@ class CommonTsetlinMachine():
 			number_of_or_alternatives=1,
 			number_of_and_alternatives=1,
 			q=1.0,
-			max_included_literals=None,
+			literal_budget=None,
 			boost_true_positive_feedback=1,
 			number_of_state_bits=8,
 			depth=1,
@@ -80,7 +80,7 @@ class CommonTsetlinMachine():
 		self.number_of_and_alternatives = number_of_and_alternatives
 
 		self.q = q
-		self.max_included_literals = max_included_literals
+		self.literal_budget = literal_budget
 		self.boost_true_positive_feedback = boost_true_positive_feedback
 
 		self.number_of_state_bits = number_of_state_bits
@@ -132,7 +132,6 @@ class CommonTsetlinMachine():
 
 		self.class_sum_gpu = cuda.mem_alloc(self.number_of_outputs*4)
 		self.clause_node_gpu = cuda.mem_alloc(int(self.number_of_clauses) * 4)
-		self.number_of_include_actions = cuda.mem_alloc(int(self.number_of_clauses) * 4)
 		self.hypervectors_gpu = cuda.mem_alloc(self.hypervectors.nbytes)
 		cuda.memcpy_htod(self.hypervectors_gpu, self.hypervectors)
 
@@ -353,7 +352,7 @@ class CommonTsetlinMachine():
 			"T": self.T,
 			"s": self.s,
 			"q": self.q,
-			"max_included_literals": self.max_included_literals,
+			"literal_budget": self.literal_budget,
 			"boost_true_positive_feedback": self.boost_true_positive_feedback,
 			"number_of_state_bits": self.number_of_state_bits,
 			"depth": self.depth,
@@ -405,8 +404,8 @@ class CommonTsetlinMachine():
 		self.number_of_message_features = self.number_of_message_literals
 		self.number_of_message_chunks = int((self.number_of_message_literals - 1) // 32 + 1)
 
-		if self.max_included_literals is None:
-			self.max_included_literals = self.number_of_literals
+		if self.literal_budget is None:
+			self.literal_budget = self.number_of_literals
 
 		self.number_of_edge_types = state_dict["number_of_edge_types"]
 
@@ -440,8 +439,8 @@ class CommonTsetlinMachine():
 		self.number_of_message_literals = self.number_of_message_features
 		self.number_of_message_chunks = int((self.number_of_message_literals-1)//32 + 1)
 
-		if self.max_included_literals == None:
-			self.max_included_literals = self.number_of_literals
+		if self.literal_budget == None:
+			self.literal_budget = self.number_of_literals
 
 		self._init_gpu_kernels()
 		self.allocate_gpu_memory()
@@ -459,7 +458,7 @@ class CommonTsetlinMachine():
 #define BOOST_TRUE_POSITIVE_FEEDBACK %d
 #define THRESHOLD %d
 #define Q %f
-#define MAX_INCLUDED_LITERALS %d
+#define LITERAL_BUDGET %d
 #define NEGATIVE_CLAUSES %d
 #define MESSAGE_SIZE %d
 #define MESSAGE_BITS %d
@@ -479,7 +478,7 @@ class CommonTsetlinMachine():
 			self.boost_true_positive_feedback,
 			self.T,
 			self.q,
-			self.max_included_literals,
+			self.literal_budget,
 			self.negative_clauses,
 			self.message_size,
 			self.message_bits,
@@ -611,7 +610,6 @@ class CommonTsetlinMachine():
 			np.int32(number_of_graph_nodes),
 			np.int32(node_index),
 			clause_node_output_array[0],
-			self.number_of_include_actions,
 			encoded_X
 		)
 
@@ -659,7 +657,6 @@ class CommonTsetlinMachine():
 				np.int32(node_index),
 				clause_node_output_array[depth],
 				clause_node_output_array[depth+1],
-				self.number_of_include_actions,
 				clause_X[depth]
 			)
 
@@ -729,7 +726,6 @@ class CommonTsetlinMachine():
 					np.int32(graphs.number_of_graph_nodes[e]),
 					np.int32(graphs.node_index[e]),
 					self.clause_node_gpu,
-					self.number_of_include_actions,
 					self.encoded_X_train_gpu
 				)
 
@@ -748,7 +744,6 @@ class CommonTsetlinMachine():
 						np.int32(e),
 						np.int32(graphs.number_of_graph_nodes[e]),
 						self.clause_node_gpu,
-						self.number_of_include_actions,
 						self.clause_X_train_gpu[depth]
 					)
 
@@ -933,7 +928,7 @@ class MultiClassGraphTsetlinMachine(CommonTsetlinMachine):
 			number_of_or_alternatives=1,
 			number_of_and_alternatives=1,
 			q=1.0,
-			max_included_literals=None,
+			literal_budget=None,
 			boost_true_positive_feedback=1,
 			number_of_state_bits=8,
 			depth=1,
@@ -951,7 +946,7 @@ class MultiClassGraphTsetlinMachine(CommonTsetlinMachine):
 			number_of_or_alternatives=number_of_or_alternatives,
 			number_of_and_alternatives=number_of_and_alternatives,
 			q=q,
-			max_included_literals=max_included_literals,
+			literal_budget=literal_budget,
 			boost_true_positive_feedback=boost_true_positive_feedback,
 			number_of_state_bits=number_of_state_bits,
 			depth=depth,
@@ -995,7 +990,7 @@ class MultiOutputGraphTsetlinMachine(CommonTsetlinMachine):
 		number_of_or_alternatives=1,
 		number_of_and_alternatives=1,
 		q=1.0,
-		max_included_literals=None,
+		literal_budget=None,
 		boost_true_positive_feedback=1,
 		number_of_state_bits=8,
 		depth=1,
@@ -1013,7 +1008,7 @@ class MultiOutputGraphTsetlinMachine(CommonTsetlinMachine):
 			number_of_or_alternatives=number_of_or_alternatives,
 			number_of_and_alternatives=number_of_and_alternatives,
 			q=q,
-			max_included_literals=max_included_literals,
+			literal_budget=literal_budget,
 			boost_true_positive_feedback=boost_true_positive_feedback,
 			number_of_state_bits=number_of_state_bits,
 			depth=depth,
@@ -1053,7 +1048,7 @@ class GraphTsetlinMachine(CommonTsetlinMachine):
 			number_of_or_alternatives=1,
 			number_of_and_alternatives=1,
 			q=1.0,
-			max_included_literals=None,
+			literal_budget=None,
 			boost_true_positive_feedback=1,
 			number_of_state_bits=8,
 			depth=1,
@@ -1071,7 +1066,7 @@ class GraphTsetlinMachine(CommonTsetlinMachine):
 			number_of_or_alternatives=number_of_or_alternatives,
 			number_of_and_alternatives=number_of_and_alternatives,
 			q=q,
-			max_included_literals=max_included_literals,
+			literal_budget=literal_budget,
 			boost_true_positive_feedback=boost_true_positive_feedback,
 			number_of_state_bits=number_of_state_bits,
 			depth=depth,

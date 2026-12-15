@@ -35,6 +35,10 @@ code_header = """
     #define MESSAGE_FILTER 0xffffffff
     #endif
 
+    #if OR_ALTERNATIVES < 1 || OR_ALTERNATIVES > 32
+        #error "OR_ALTERNATIVES must be between 1 and 32: the per-node alternative mask is a 32-bit unsigned int"
+    #endif
+
     __device__ inline unsigned int *ta_block(unsigned int *ta, int clause, int or_alt, int chunks)
     {
         return &ta[(clause*OR_ALTERNATIVES + or_alt)*chunks*STATE_BITS];
@@ -115,11 +119,12 @@ code_update = """
             unsigned int *ta_state,
             int clause_output,
             int clause_node,
-            int number_of_include_actions,
             int *X
         )
         {
             if (target_sign > 0) {
+                int number_of_include_actions = count_number_of_include_actions_message(ta_state);
+
                 // Type I Feedback
                 for (int ta_chunk = 0; ta_chunk < MESSAGE_CHUNKS; ++ta_chunk) {
                     // Generate random bit values
@@ -130,7 +135,7 @@ code_update = """
                         }
                     }
 
-                    if (clause_output && number_of_include_actions <= MAX_INCLUDED_LITERALS) {
+                    if (clause_output && number_of_include_actions <= LITERAL_BUDGET) {
                         #if BOOST_TRUE_POSITIVE_FEEDBACK == 1
                             inc(ta_state, ta_chunk, X[clause_node*MESSAGE_CHUNKS + ta_chunk]);
                         #else
@@ -158,12 +163,13 @@ code_update = """
             unsigned int *ta_state,
             int clause_output,
             int clause_node,
-            int number_of_include_actions,
             int *X
         )
         {
             if (target_sign > 0) {
                 // Type I Feedback
+
+                int number_of_include_actions = count_number_of_include_actions(ta_state);
 
                 for (int ta_chunk = 0; ta_chunk < TA_CHUNKS; ++ta_chunk) {
                     // Generate random bit values
@@ -174,7 +180,7 @@ code_update = """
                         }
                     }
 
-                    if (clause_output && number_of_include_actions <= MAX_INCLUDED_LITERALS) {
+                    if (clause_output && number_of_include_actions <= LITERAL_BUDGET) {
                         #if BOOST_TRUE_POSITIVE_FEEDBACK == 1
                             inc(ta_state, ta_chunk, X[clause_node*TA_CHUNKS + ta_chunk]);
                         #else
@@ -206,7 +212,6 @@ code_update = """
             int example,
             int number_of_nodes,
             int *clause_node,
-            int *number_of_include_actions,
             int *X
         )
         {
@@ -243,7 +248,6 @@ code_update = """
                             ta_state,
                             (clause_node[clause] != -1) && (global_clause_node_output[clause*number_of_nodes + clause_node[clause]] & (1u << or_alternative)),
                             clause_node[clause],
-                            number_of_include_actions[clause],
                             X
                         );
                     }
@@ -265,7 +269,6 @@ code_update = """
             int number_of_nodes,
             int graph_index,
             int *clause_node,
-            int *number_of_include_actions,
             int *X
         )
         {
@@ -304,7 +307,6 @@ code_update = """
                             ta_state,
                             (clause_node[clause] != -1) && (global_clause_node_output[clause*number_of_nodes + clause_node[clause]] & (1u << or_alternative)),
                             clause_node[clause],
-                            number_of_include_actions[clause],
                             X
                         );
                     }
@@ -477,7 +479,6 @@ code_evaluate = """
             int number_of_nodes,
             int graph_index,
             unsigned int *global_clause_node_output,
-            int *number_of_include_actions,
             unsigned int *global_X
         )
         {
@@ -525,7 +526,6 @@ code_evaluate = """
             int graph_index,
             unsigned int *global_clause_node_output_condition,
             unsigned int *global_clause_node_output,
-            int *number_of_include_actions,
             unsigned int *X
         )
         {
