@@ -264,13 +264,10 @@ code_update = """
                 int clause = clause_or_alternative / OR_ALTERNATIVES;
                 int or_alternative = clause_or_alternative % OR_ALTERNATIVES;
 
-
-                int local_clipped_class_sum = 0;
+                int true_or_alternatives = 0;
                 if (clause_node[clause] != -1) {
-                    local_clipped_class_sum = __popc(global_clause_node_output[clause*number_of_nodes + clause_node[clause]]);
-                    local_clipped_class_sum = local_clipped_class_sum > THRESHOLD_LOCAL ? THRESHOLD_LOCAL : local_clipped_class_sum;
+                    true_or_alternatives = __popc(global_clause_node_output[clause*number_of_nodes + clause_node[clause]]);
                 }
-
                 unsigned int *ta_state = &global_ta_state[clause*OR_ALTERNATIVES*MESSAGE_CHUNKS*STATE_BITS + or_alternative*MESSAGE_CHUNKS*STATE_BITS];
 
                 for (int class_id = 0; class_id < CLASSES; ++class_id) {
@@ -278,14 +275,14 @@ code_update = """
                     
                     int feedback = target[class_id]*sign;   // +1 Type I, -1 Type II
                     
-                    int local_prediction_error = feedback > 0 ? THRESHOLD_LOCAL - local_clipped_class_sum : local_clipped_class_sum;
-
-                    //int local_prediction_error = abs(target[class_id]*sign*THRESHOLD_LOCAL - local_clipped_class_sum);
+                    float local_update_p = 1.0;
+                    if (feedback > 0 && (clause_node[clause] != -1) && (global_clause_node_output[clause*number_of_nodes + clause_node[clause]] & (1u << or_alternative))) {
+                        local_update_p *= 1.0 / true_or_alternatives;
+                    }
 
                     if ((target[class_id] == 1 || curand_uniform(&localState) <= 1.0*Q/max(1, CLASSES-1))
                         && (curand_uniform(&localState) <= 1.0*absolute_prediction_error[class_id]/(2*THRESHOLD))
-                        && (curand_uniform(&localState) <= 1.0*local_prediction_error/THRESHOLD_LOCAL)
-
+                        && (curand_uniform(&localState) <= local_update_p)
                     ) {
                         update_clause_message(
                             &localState,
@@ -338,10 +335,9 @@ code_update = """
                 int clause = clause_or_alternative / OR_ALTERNATIVES;
                 int or_alternative = clause_or_alternative % OR_ALTERNATIVES;
 
-                int local_clipped_class_sum = 0;
+                int true_or_alternatives = 0;
                 if (clause_node[clause] != -1) {
-                    local_clipped_class_sum = __popc(global_clause_node_output[clause*number_of_nodes + clause_node[clause]]);
-                    local_clipped_class_sum = local_clipped_class_sum > THRESHOLD_LOCAL ? THRESHOLD_LOCAL : local_clipped_class_sum;
+                    true_or_alternatives = __popc(global_clause_node_output[clause*number_of_nodes + clause_node[clause]]);
                 }
 
                 unsigned int *ta_state = &global_ta_state[clause*OR_ALTERNATIVES*TA_CHUNKS*STATE_BITS + or_alternative*TA_CHUNKS*STATE_BITS];
@@ -350,12 +346,15 @@ code_update = """
                     int sign = (clause_weights[class_id*CLAUSES + clause] >= 0) - (clause_weights[class_id*CLAUSES + clause] < 0);
                     
                     int feedback = target[class_id]*sign; // +1 Type I, -1 Type II
-                    
-                    int local_prediction_error = feedback > 0 ? THRESHOLD_LOCAL - local_clipped_class_sum : local_clipped_class_sum;
+                 
+                    float local_update_p = 1.0;
+                    if (feedback > 0 && (clause_node[clause] != -1) && (global_clause_node_output[clause*number_of_nodes + clause_node[clause]] & (1u << or_alternative))) {
+                        local_update_p *= 1.0 / true_or_alternatives;
+                    }
 
                     if ((target[class_id] == 1 || curand_uniform(&localState) <= 1.0*Q/max(1, CLASSES-1))
                         && (curand_uniform(&localState) <= 1.0*absolute_prediction_error[class_id]/(2*THRESHOLD))
-                        && (curand_uniform(&localState) <= 1.0*local_prediction_error/THRESHOLD_LOCAL)
+                        && (curand_uniform(&localState) <= local_update_p)
                     ) {
                         update_clause(
                             &localState,
