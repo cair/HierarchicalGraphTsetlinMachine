@@ -65,6 +65,8 @@ class CommonTsetlinMachine():
 	):
 		print("Initialization of sparse structure.")
 
+		print("OR ALTERNATIVES", number_of_or_alternatives)
+
 		self.number_of_clauses = number_of_clauses
 		self.T = int(T)
 

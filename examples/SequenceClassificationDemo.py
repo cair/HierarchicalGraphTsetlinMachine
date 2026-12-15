@@ -11,6 +11,7 @@ def default_args(**kwargs):
     parser.add_argument("--number-of-clauses", default=60, type=int)
     parser.add_argument("--T", default=600, type=int)
     parser.add_argument("--s", default=1.0, type=float)
+    parser.add_argument("--number-of-or-alternatives", default=1, type=int)
     parser.add_argument("--number-of-state-bits", default=8, type=int)
     parser.add_argument("--depth", default=3, type=int)
     parser.add_argument("--hypervector-size", default=256, type=int)
@@ -122,13 +123,14 @@ tm = MultiClassGraphTsetlinMachine(
     args.number_of_clauses,
     args.T,
     args.s,
+    number_of_or_alternatives = args.number_of_or_alternatives,
     number_of_state_bits = args.number_of_state_bits,
     depth = args.depth,
     message_size = args.message_size,
     message_bits = args.message_bits,
     max_included_literals = args.max_included_literals,
     double_hashing = args.double_hashing,
-    one_hot_encoding = args.one_hot_encoding
+    one_hot_encoding = args.one_hot_encoding,
 )
 
 for i in range(args.epochs):
