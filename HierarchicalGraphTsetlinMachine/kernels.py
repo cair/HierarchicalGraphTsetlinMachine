@@ -276,9 +276,9 @@ code_update = """
                     int feedback = target[class_id]*sign;   // +1 Type I, -1 Type II
                     
                     float local_update_p = 1.0;
-                    if (feedback > 0 && (clause_node[clause] != -1) && (global_clause_node_output[clause*number_of_nodes + clause_node[clause]] & (1u << or_alternative))) {
-                        local_update_p *= 1.0 / true_or_alternatives;
-                    }
+                    //if (feedback > 0 && (clause_node[clause] != -1) && (global_clause_node_output[clause*number_of_nodes + clause_node[clause]] & (1u << or_alternative))) {
+                    //    local_update_p *= 1.0 / true_or_alternatives;
+                    //}
 
                     if ((target[class_id] == 1 || curand_uniform(&localState) <= 1.0*Q/max(1, CLASSES-1))
                         && (curand_uniform(&localState) <= 1.0*absolute_prediction_error[class_id]/(2*THRESHOLD))
@@ -348,9 +348,9 @@ code_update = """
                     int feedback = target[class_id]*sign; // +1 Type I, -1 Type II
                  
                     float local_update_p = 1.0;
-                    if (feedback > 0 && (clause_node[clause] != -1) && (global_clause_node_output[clause*number_of_nodes + clause_node[clause]] & (1u << or_alternative))) {
-                        local_update_p *= 1.0 / true_or_alternatives;
-                    }
+                    //if (feedback > 0 && (clause_node[clause] != -1) && (global_clause_node_output[clause*number_of_nodes + clause_node[clause]] & (1u << or_alternative))) {
+                    //    local_update_p *= 1.0 / true_or_alternatives;
+                    //}
 
                     if ((target[class_id] == 1 || curand_uniform(&localState) <= 1.0*Q/max(1, CLASSES-1))
                         && (curand_uniform(&localState) <= 1.0*absolute_prediction_error[class_id]/(2*THRESHOLD))
