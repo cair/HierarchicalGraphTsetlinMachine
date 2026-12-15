@@ -68,6 +68,35 @@ code_header = """
 code_update = """
     extern "C"
     {
+        // Counts number of include actions for a given clause
+        __device__ inline int count_number_of_include_actions_message(unsigned int *ta_state)
+        {
+            int number_of_include_actions = 0;
+            for (int k = 0; k < MESSAGE_CHUNKS-1; ++k) {
+                unsigned int ta_pos = k*STATE_BITS + STATE_BITS-1;
+                number_of_include_actions += __popc(ta_state[ta_pos]);
+            }
+            unsigned int ta_pos = (MESSAGE_CHUNKS-1)*STATE_BITS + STATE_BITS-1;
+            number_of_include_actions += __popc(ta_state[ta_pos] & MESSAGE_FILTER);
+
+            return(number_of_include_actions);
+        }
+
+
+        // Counts number of include actions for a given clause
+        __device__ inline int count_number_of_include_actions(unsigned int *ta_state)
+        {
+            int number_of_include_actions = 0;
+            for (int k = 0; k < TA_CHUNKS-1; ++k) {
+                unsigned int ta_pos = k*STATE_BITS + STATE_BITS-1;
+                number_of_include_actions += __popc(ta_state[ta_pos]);
+            }
+            unsigned int ta_pos = (TA_CHUNKS-1)*STATE_BITS + STATE_BITS-1;
+            number_of_include_actions += __popc(ta_state[ta_pos] & FILTER);
+
+            return(number_of_include_actions);
+        }
+
         // Increment the states of each of those 32 Tsetlin Automata flagged in the active bit vector.
         __device__ inline void inc(unsigned int *ta_state, int chunk, unsigned int active)
         {
@@ -321,35 +350,6 @@ code_update = """
 code_evaluate = """
     extern "C"
     {
-        // Counts number of include actions for a given clause
-        __device__ inline int count_number_of_include_actions_message(unsigned int *ta_state)
-        {
-            int number_of_include_actions = 0;
-            for (int k = 0; k < MESSAGE_CHUNKS-1; ++k) {
-                unsigned int ta_pos = k*STATE_BITS + STATE_BITS-1;
-                number_of_include_actions += __popc(ta_state[ta_pos]);
-            }
-            unsigned int ta_pos = (MESSAGE_CHUNKS-1)*STATE_BITS + STATE_BITS-1;
-            number_of_include_actions += __popc(ta_state[ta_pos] & MESSAGE_FILTER);
-
-            return(number_of_include_actions);
-        }
-
-
-        // Counts number of include actions for a given clause
-        __device__ inline int count_number_of_include_actions(unsigned int *ta_state)
-        {
-            int number_of_include_actions = 0;
-            for (int k = 0; k < TA_CHUNKS-1; ++k) {
-                unsigned int ta_pos = k*STATE_BITS + STATE_BITS-1;
-                number_of_include_actions += __popc(ta_state[ta_pos]);
-            }
-            unsigned int ta_pos = (TA_CHUNKS-1)*STATE_BITS + STATE_BITS-1;
-            number_of_include_actions += __popc(ta_state[ta_pos] & FILTER);
-
-            return(number_of_include_actions);
-        }
-
         __global__ void evaluate(
             unsigned int *global_clause_node_output,
             int *clause_weights,

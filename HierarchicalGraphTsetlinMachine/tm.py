@@ -495,10 +495,10 @@ class CommonTsetlinMachine():
 
 		mod_update = SourceModule(parameters + kernels.code_header + kernels.code_update, no_extern_c=True)
 		self.update = mod_update.get_function("update")
-		self.update.prepare("PfPPPPPiiiPPP")
+		self.update.prepare("PfPPPPPiiiPP")
 
 		self.update_message = mod_update.get_function("update_message")
-		self.update_message.prepare("PfPPPPPiiPPP")
+		self.update_message.prepare("PfPPPPPiiPP")
 
 		mod_evaluate = SourceModule(parameters + kernels.code_header + kernels.code_evaluate, no_extern_c=True)
 		self.evaluate = mod_evaluate.get_function("evaluate")
@@ -511,10 +511,10 @@ class CommonTsetlinMachine():
 		self.update_weights.prepare("PPPPiP")
 
 		self.calculate_messages = mod_evaluate.get_function("calculate_messages")
-		self.calculate_messages.prepare("PPiiiPPP")
+		self.calculate_messages.prepare("PPiiiPP")
 
 		self.calculate_messages_conditional = mod_evaluate.get_function("calculate_messages_conditional")
-		self.calculate_messages_conditional.prepare("PPiiiPPPP")
+		self.calculate_messages_conditional.prepare("PPiiiPPP")
 
 		self.prepare_messages = mod_evaluate.get_function("prepare_messages")
 		self.prepare_messages.prepare("iP")
