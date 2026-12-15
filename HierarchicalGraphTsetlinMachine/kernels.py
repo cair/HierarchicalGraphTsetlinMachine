@@ -46,6 +46,26 @@ code_header = """
     {
         return &ta[(clause*OR_ALTERNATIVES + or_alt)*chunks*STATE_BITS];
     }
+
+    __device__ inline int calculate_target(int y, int class_sum) {
+        if (y == THRESHOLD) {
+            return 1;
+        } else if (y == -THRESHOLD) {
+            return -1;
+        } else {
+            return 1 - 2*(class_sum > y);
+        }
+    }
+
+    __device__ inline int clip_class_sum(int class_sum) {
+        if (class_sum > THRESHOLD) {
+            return THRESHOLD;
+        } else if (class_sum < -THRESHOLD) {
+            return -THRESHOLD;
+        } else {
+            return class_sum;
+        }
+    }
 """
 
 code_update = """
@@ -150,8 +170,8 @@ code_update = """
         )
         {
             if (target_sign > 0) {
-
                 // Type I Feedback
+
                 for (int ta_chunk = 0; ta_chunk < TA_CHUNKS; ++ta_chunk) {
                     // Generate random bit values
                     unsigned int la_feedback = 0;
@@ -186,11 +206,15 @@ code_update = """
             curandState *state,
             float s,
             unsigned int *global_ta_state,
+            int *clause_weights,
+            unsigned int *global_clause_node_output,
+            int *class_sum,
+            int *y,
+            int example,
             int number_of_nodes,
             int *clause_node,
             int *number_of_include_actions,
-            int *X,
-            int *class_clause_update
+            int *X
         )
         {
             int index = blockIdx.x * blockDim.x + threadIdx.x;
@@ -198,12 +222,38 @@ code_update = """
 
             curandState localState = state[index];
 
-            // Calculate clause output first
-            for (unsigned long long clause = index; clause < CLAUSES; clause += stride) {
-                unsigned int *ta_state = &global_ta_state[clause*MESSAGE_CHUNKS*STATE_BITS];
+            int target[CLASSES];
+            float absolute_prediction_error[CLASSES];
 
-                for (unsigned long long class_id = 0; class_id < CLASSES; ++class_id) {
-                    update_clause_message(&localState, s, class_clause_update[class_id*CLAUSES + clause], ta_state, clause_node[clause] != -1, clause_node[clause], number_of_include_actions[clause], X);
+            for (int class_id = 0; class_id < CLASSES; ++class_id) {
+                int clipped_class_sum = clip_class_sum(class_sum[class_id]);
+                target[class_id] = calculate_target(y[example*CLASSES + class_id], clipped_class_sum);
+                absolute_prediction_error[class_id] = abs(y[example*CLASSES + class_id] - clipped_class_sum);
+            }
+
+            for (int clause_or_alternative = index; clause_or_alternative < CLAUSES*OR_ALTERNATIVES; clause_or_alternative += stride) {
+                int clause = clause_or_alternative / OR_ALTERNATIVES;
+                int or_alternative = clause_or_alternative % OR_ALTERNATIVES;
+
+                unsigned int *ta_state = &global_ta_state[clause*OR_ALTERNATIVES*MESSAGE_CHUNKS*STATE_BITS + or_alternative*MESSAGE_CHUNKS*STATE_BITS];
+
+                for (int class_id = 0; class_id < CLASSES; ++class_id) {
+                    int sign = (clause_weights[class_id*CLAUSES + clause] >= 0) - (clause_weights[class_id*CLAUSES + clause] < 0);
+
+                    if ((target[class_id] == 1 || curand_uniform(&localState) <= 1.0*Q/max(1, CLASSES-1))
+                        && (curand_uniform(&localState) <= 1.0*absolute_prediction_error[class_id]/(2*THRESHOLD))
+                    ) {
+                        update_clause_message(
+                            &localState,
+                            s,
+                            target[class_id]*sign,
+                            ta_state,
+                            (clause_node[clause] != -1) && (global_clause_node_output[clause*number_of_nodes + clause_node[clause]] & (1u << or_alternative)),
+                            clause_node[clause],
+                            number_of_include_actions[clause],
+                            X
+                        );
+                    }
                 }
             }
         
@@ -214,12 +264,16 @@ code_update = """
             curandState *state,
             float s,
             unsigned int *global_ta_state,
+            int *clause_weights,
+            unsigned int *global_clause_node_output,
+            int *class_sum,
+            int *y,
+            int example,
             int number_of_nodes,
             int graph_index,
             int *clause_node,
             int *number_of_include_actions,
-            int *X,
-            int *class_clause_update
+            int *X
         )
         {
             int index = blockIdx.x * blockDim.x + threadIdx.x;
@@ -227,17 +281,43 @@ code_update = """
 
             curandState localState = state[index];
 
+            int target[CLASSES];
+            float absolute_prediction_error[CLASSES];
+
+            for (int class_id = 0; class_id < CLASSES; ++class_id) {
+                int clipped_class_sum = clip_class_sum(class_sum[class_id]);
+                target[class_id] = calculate_target(y[example*CLASSES + class_id], clipped_class_sum);
+                absolute_prediction_error[class_id] = abs(y[example*CLASSES + class_id] - clipped_class_sum);
+            }
+
             X = &X[graph_index * TA_CHUNKS];
 
-            // Calculate clause output first
-            for (unsigned long long clause = index; clause < CLAUSES; clause += stride) {
-                unsigned int *ta_state = &global_ta_state[clause*TA_CHUNKS*STATE_BITS];
+            for (int clause_or_alternative = index; clause_or_alternative < CLAUSES*OR_ALTERNATIVES; clause_or_alternative += stride) {
+                int clause = clause_or_alternative / OR_ALTERNATIVES;
+                int or_alternative = clause_or_alternative % OR_ALTERNATIVES;
 
-                for (unsigned long long class_id = 0; class_id < CLASSES; ++class_id) {
-                    update_clause(&localState, s, class_clause_update[class_id*CLAUSES + clause], ta_state, clause_node[clause] != -1, clause_node[clause], number_of_include_actions[clause], X);
+                unsigned int *ta_state = &global_ta_state[clause*OR_ALTERNATIVES*TA_CHUNKS*STATE_BITS + or_alternative*TA_CHUNKS*STATE_BITS];
+
+                for (int class_id = 0; class_id < CLASSES; ++class_id) {
+                    int sign = (clause_weights[class_id*CLAUSES + clause] >= 0) - (clause_weights[class_id*CLAUSES + clause] < 0);
+
+                    if ((target[class_id] == 1 || curand_uniform(&localState) <= 1.0*Q/max(1, CLASSES-1))
+                        && (curand_uniform(&localState) <= 1.0*absolute_prediction_error[class_id]/(2*THRESHOLD))
+                    ) {
+                        update_clause(
+                            &localState,
+                            s,
+                            target[class_id]*sign,
+                            ta_state,
+                            (clause_node[clause] != -1) && (global_clause_node_output[clause*number_of_nodes + clause_node[clause]] & (1u << or_alternative)),
+                            clause_node[clause],
+                            number_of_include_actions[clause],
+                            X
+                        );
+                    }
                 }
             }
-        
+            
             state[index] = localState;
         }
     }
@@ -352,14 +432,13 @@ code_evaluate = """
             state[index] = localState;
         }
 
-        __global__ void select_clause_updates(
+        __global__ void update_weights(
             curandState *state,
             int *clause_weights,
             int *class_sum,
             int *y,
             int example,
-            int *clause_node,
-            int *class_clause_update
+            int *clause_node
         )
         {
             int index = blockIdx.x * blockDim.x + threadIdx.x;
@@ -367,27 +446,22 @@ code_evaluate = """
 
             curandState localState = state[index];
 
-            for (int clause = index; clause < CLAUSES; clause += stride) { // Iterate also over OR and AND alternatives
+            for (int clause = index; clause < CLAUSES; clause += stride) {
                 for (int class_id = 0; class_id < CLASSES; ++class_id) {
-                    int local_class_sum = class_sum[class_id];
-                    if (local_class_sum > THRESHOLD) {
-                        local_class_sum = THRESHOLD;
-                    } else if (local_class_sum < -THRESHOLD) {
-                        local_class_sum = -THRESHOLD;
-                    }
+                    int clipped_class_sum = clip_class_sum(class_sum[class_id]);
+                    int target = calculate_target(y[example*CLASSES + class_id], clipped_class_sum);
 
-                    int target = 1 - 2*(local_class_sum > y[example*CLASSES + class_id]);
                     int sign = (clause_weights[class_id*CLAUSES + clause] >= 0) - (clause_weights[class_id*CLAUSES + clause] < 0);
-                    int absolute_prediction_error = abs(y[example*CLASSES + class_id] - local_class_sum);
+                    int absolute_prediction_error = abs(y[example*CLASSES + class_id] - clipped_class_sum);
 
-                    if ((target == -1 && curand_uniform(&localState) > 1.0*Q/max(1, CLASSES-1)) || (curand_uniform(&localState) > 1.0*absolute_prediction_error/(2*THRESHOLD))) {
-                        class_clause_update[class_id*CLAUSES + clause] = 0;
-                    } else {
-                        class_clause_update[class_id*CLAUSES + clause] = target*sign;
-
-                        if (target*sign > 0 && clause_node[clause] != -1 && abs(clause_weights[class_id*CLAUSES + clause]) < INT_MAX) {
+                    if (
+                        clause_node[clause] != -1
+                        && (target == 1 || curand_uniform(&localState) <= 1.0*Q/max(1, CLASSES-1))
+                        && (curand_uniform(&localState) <= 1.0*absolute_prediction_error/(2*THRESHOLD))
+                    ) {
+                        if (target*sign > 0 && abs(clause_weights[class_id*CLAUSES + clause]) < INT_MAX) {
                             clause_weights[class_id*CLAUSES + clause] += sign;
-                        } else if (target*sign < 0 && clause_node[clause] != -1) {
+                        } else if (target*sign < 0) {
                             clause_weights[class_id*CLAUSES + clause] -= sign;
 
                             #if NEGATIVE_CLAUSES == 0
