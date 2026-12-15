@@ -359,6 +359,7 @@ class CommonTsetlinMachine():
 			"message_bits": self.message_bits,
 			"double_hashing": self.double_hashing,
 			"one_hot_encoding": self.one_hot_encoding,
+			"number_of_edge_types": self.number_of_edge_types
 		}
 
 		# Save to file
@@ -399,11 +400,13 @@ class CommonTsetlinMachine():
 		self.number_of_features = self.number_of_literals // 2
 		self.number_of_ta_chunks = int((self.number_of_literals - 1) // 32 + 1)
 
-		self.number_of_message_features = self.number_of_message_literals // 2
+		self.number_of_message_features = self.number_of_message_literals
 		self.number_of_message_chunks = int((self.number_of_message_literals - 1) // 32 + 1)
 
 		if self.max_included_literals is None:
 			self.max_included_literals = self.number_of_literals
+
+		self.number_of_edge_types = state_dict["number_of_edge_types"]
 
 		# Initialize the gpu kernels and allocate gpu memory
 		self._init_gpu_kernels()
@@ -459,6 +462,10 @@ class CommonTsetlinMachine():
 #define MESSAGE_SIZE %d
 #define MESSAGE_BITS %d
 #define EDGE_TYPES %d
+#define TA_CHUNKS %d
+#define MESSAGE_FEATURES %d
+#define MESSAGE_LITERALS %d
+#define MESSAGE_CHUNKS %d
 """ % (
 			self.depth,
 			self.number_of_outputs,
@@ -474,7 +481,11 @@ class CommonTsetlinMachine():
 			self.negative_clauses,
 			self.message_size,
 			self.message_bits,
-			self.number_of_edge_types
+			self.number_of_edge_types,
+			self.number_of_ta_chunks,
+			self.number_of_message_features,
+			self.number_of_message_literals,
+			self.number_of_message_chunks
 		)
 
 		mod_prepare = SourceModule(parameters + kernels.code_header + kernels.code_prepare, no_extern_c=True)
