@@ -35,6 +35,7 @@ EPOCH_LINE = re.compile(r"^\d+ \d+\.\d+ \d+\.\d+ ")
 def run_mode(root, seed, demo, demo_args):
 	"""Executed in a child process: import the package from root, seed everything, run the demo."""
 	import importlib
+	import inspect
 	import random
 	import runpy
 
@@ -55,21 +56,37 @@ def run_mode(root, seed, demo, demo_args):
 	import pycuda.gpuarray as gpuarray
 	import pycuda.driver as cuda
 
+	# Data generation in the demos and Graphs hypervectors use the global generators
 	random.seed(seed)
 	np.random.seed(seed)
-	tm_module.g = curandom.XORWOWRandomNumberGenerator(
-		seed_getter=lambda N: gpuarray.to_gpu(np.full(N, seed, dtype=np.int32)))
 
-	# cuda.mem_alloc does not zero memory. The current code no longer writes number_of_include_actions,
-	# but the update kernels still read it, so zero it to make runs deterministic. (The old code
-	# overwrites it during evaluation, so this does not change the old version's behaviour.)
-	original_allocate = tm_module.CommonTsetlinMachine.allocate_gpu_memory
+	common = tm_module.CommonTsetlinMachine
+	if "seed" in inspect.signature(common.__init__).parameters:
+		# Newer versions: the machine owns its random generators and takes a seed argument
+		original_init = common.__init__
+
+		def init_with_seed(self, *args, **kwargs):
+			kwargs.setdefault("seed", seed)
+			original_init(self, *args, **kwargs)
+
+		common.__init__ = init_with_seed
+		print("### seeding via constructor argument", flush=True)
+	else:
+		# Older versions: one module-level CUDA generator
+		tm_module.g = curandom.XORWOWRandomNumberGenerator(
+			seed_getter=lambda N: gpuarray.to_gpu(np.full(N, seed, dtype=np.int32)))
+		print("### seeding via module-level generator", flush=True)
+
+	# Versions that still have a per-clause number_of_include_actions buffer read it before anything
+	# writes it, and cuda.mem_alloc does not zero memory, so zero it to make runs deterministic.
+	original_allocate = common.allocate_gpu_memory
 
 	def allocate_and_zero(self):
 		original_allocate(self)
-		cuda.memset_d32(self.number_of_include_actions, 0, int(self.number_of_clauses))
+		if hasattr(self, "number_of_include_actions"):
+			cuda.memset_d32(self.number_of_include_actions, 0, int(self.number_of_clauses))
 
-	tm_module.CommonTsetlinMachine.allocate_gpu_memory = allocate_and_zero
+	common.allocate_gpu_memory = allocate_and_zero
 
 	sys.argv = [demo] + demo_args
 	runpy.run_path(demo, run_name="__main__")

@@ -25,6 +25,7 @@ def default_args(**kwargs):
     parser.add_argument("--number-of-classes", default=3, type=int)
     parser.add_argument("--max-sequence-length", default=10, type=int)
     parser.add_argument("--literal-budget", default=None, type=int)
+    parser.add_argument("--seed", default=32, type=int)
 
     args = parser.parse_args()
     for key, value in kwargs.items():

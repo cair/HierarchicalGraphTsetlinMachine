@@ -25,6 +25,7 @@ def default_args(**kwargs):
     parser.add_argument("--number-of-examples", default=10000, type=int)
     parser.add_argument("--literal-budget", default=4, type=int)
     parser.add_argument('--one-hot-encoding', dest='one_hot_encoding', default=False, action='store_true')
+    parser.add_argument("--seed", default=32, type=int)
 
     args = parser.parse_args()
     for key, value in kwargs.items():
