@@ -266,16 +266,17 @@ code_update = """
 
                 int local_clipped_class_sum = __popc(global_clause_node_output[clause*number_of_nodes + clause_node[clause]]);
                 local_clipped_class_sum = local_clipped_class_sum > THRESHOLD_LOCAL ? THRESHOLD_LOCAL : local_clipped_class_sum;
-                int local_prediction_error = THRESHOLD_LOCAL - local_clipped_class_sum;
 
                 unsigned int *ta_state = &global_ta_state[clause*OR_ALTERNATIVES*MESSAGE_CHUNKS*STATE_BITS + or_alternative*MESSAGE_CHUNKS*STATE_BITS];
 
                 for (int class_id = 0; class_id < CLASSES; ++class_id) {
                     int sign = (clause_weights[class_id*CLAUSES + clause] >= 0) - (clause_weights[class_id*CLAUSES + clause] < 0);
 
+                    int local_prediction_error = abs(target[class_id]*sign*THRESHOLD_LOCAL - local_clipped_class_sum);
+
                     if ((target[class_id] == 1 || curand_uniform(&localState) <= 1.0*Q/max(1, CLASSES-1))
                         && (curand_uniform(&localState) <= 1.0*absolute_prediction_error[class_id]/(2*THRESHOLD))
-                        && (curand_uniform(&localState) <= 1.0*local_prediction_error/THRESHOLD_LOCAL)
+                        && (curand_uniform(&localState) <= 1.0*local_prediction_error/(2*THRESHOLD_LOCAL))
 
                     ) {
                         update_clause_message(
@@ -331,16 +332,17 @@ code_update = """
 
                 int local_clipped_class_sum = __popc(global_clause_node_output[clause*number_of_nodes + clause_node[clause]]);
                 local_clipped_class_sum = local_clipped_class_sum > THRESHOLD_LOCAL ? THRESHOLD_LOCAL : local_clipped_class_sum;
-                int local_prediction_error = THRESHOLD_LOCAL - local_clipped_class_sum;
 
                 unsigned int *ta_state = &global_ta_state[clause*OR_ALTERNATIVES*TA_CHUNKS*STATE_BITS + or_alternative*TA_CHUNKS*STATE_BITS];
 
                 for (int class_id = 0; class_id < CLASSES; ++class_id) {
                     int sign = (clause_weights[class_id*CLAUSES + clause] >= 0) - (clause_weights[class_id*CLAUSES + clause] < 0);
 
+                    int local_prediction_error = abs(target[class_id]*sign*THRESHOLD_LOCAL - local_clipped_class_sum);
+
                     if ((target[class_id] == 1 || curand_uniform(&localState) <= 1.0*Q/max(1, CLASSES-1))
                         && (curand_uniform(&localState) <= 1.0*absolute_prediction_error[class_id]/(2*THRESHOLD))
-                        && (curand_uniform(&localState) <= 1.0*local_prediction_error/THRESHOLD_LOCAL)
+                        && (curand_uniform(&localState) <= 1.0*local_prediction_error/(2*THRESHOLD_LOCAL))
                     ) {
                         update_clause(
                             &localState,
@@ -380,8 +382,8 @@ code_evaluate = """
                     if (global_clause_node_output[clause_output_stride*(DEPTH-1) + clause*number_of_nodes + k] != 0) {
                         int clause_node_output = 1;
                         for (int d = 0; d < DEPTH; ++d) {
-                            //clause_node_output *= __popc(global_clause_node_output[clause_output_stride*d + clause*number_of_nodes + k]);
-                            clause_node_output *= global_clause_node_output[clause_output_stride*d + clause*number_of_nodes + k] != 0;
+                            clause_node_output *= __popc(global_clause_node_output[clause_output_stride*d + clause*number_of_nodes + k]);
+                            //clause_node_output *= global_clause_node_output[clause_output_stride*d + clause*number_of_nodes + k] != 0;
                         }
                     
                         if (clause_node_output > clause_output) {
