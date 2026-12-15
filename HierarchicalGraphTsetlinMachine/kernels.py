@@ -268,16 +268,6 @@ code_update = """
                 if (clause_node[clause] != -1) {
                     true_or_alternatives = __popc(global_clause_node_output[clause*number_of_nodes + clause_node[clause]]);
                 }
-
-                int firing_on_the_same_node = 1;
-                if (clause_node[clause] != -1) {
-                    for (int other_clause = 0; other_clause < CLAUSES; ++other_clause) {
-                        if (clause != other_clause && clause_node[clause] == clause_node[other_clause]) {
-                            ++firing_on_the_same_node;
-                        }
-                    }
-                }
-
                 unsigned int *ta_state = &global_ta_state[clause*OR_ALTERNATIVES*MESSAGE_CHUNKS*STATE_BITS + or_alternative*MESSAGE_CHUNKS*STATE_BITS];
 
                 for (int class_id = 0; class_id < CLASSES; ++class_id) {
@@ -298,7 +288,7 @@ code_update = """
                     //}
 
                     if ((target[class_id] == 1 || curand_uniform(&localState) <= 1.0*Q/max(1, CLASSES-1))
-                        && (curand_uniform(&localState) <= (1.0/firing_on_the_same_node)*absolute_prediction_error[class_id]/(2*THRESHOLD))
+                        && (curand_uniform(&localState) <= 1.0*absolute_prediction_error[class_id]/(2*THRESHOLD))
                         && (curand_uniform(&localState) <= local_update_p)
                     ) {
                         update_clause_message(
@@ -356,15 +346,6 @@ code_update = """
                 if (clause_node[clause] != -1) {
                     true_or_alternatives = __popc(global_clause_node_output[clause*number_of_nodes + clause_node[clause]]);
                 }
-                
-                int firing_on_the_same_node = 1;
-                if (clause_node[clause] != -1) {
-                    for (int other_clause = 0; other_clause < CLAUSES; ++other_clause) {
-                        if (clause != other_clause && clause_node[clause] == clause_node[other_clause]) {
-                            ++firing_on_the_same_node;
-                        }
-                    }
-                }
 
                 unsigned int *ta_state = &global_ta_state[clause*OR_ALTERNATIVES*TA_CHUNKS*STATE_BITS + or_alternative*TA_CHUNKS*STATE_BITS];
 
@@ -386,7 +367,7 @@ code_update = """
 //                    }
 
                     if ((target[class_id] == 1 || curand_uniform(&localState) <= 1.0*Q/max(1, CLASSES-1))
-                        && (curand_uniform(&localState) <= (1.0/firing_on_the_same_node)*absolute_prediction_error[class_id]/(2*THRESHOLD))
+                        && (curand_uniform(&localState) <= 1.0*absolute_prediction_error[class_id]/(2*THRESHOLD))
                         && (curand_uniform(&localState) <= local_update_p)
                     ) {
                         update_clause(
