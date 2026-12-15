@@ -422,7 +422,7 @@ class CommonTsetlinMachine():
 		self.number_of_edge_types = max(1, len(graphs.edge_type_id))
 
 		if self.one_hot_encoding:
-			self.message_size = (self.number_of_clauses + 1) * self.number_of_edge_types
+			self.message_size = self.number_of_clauses * self.number_of_edge_types
 			for i in range(self.number_of_clauses):
 				self.hypervectors[i, 0] = i * len(graphs.edge_type_id)
 
@@ -430,7 +430,7 @@ class CommonTsetlinMachine():
 		self.number_of_literals = self.number_of_features*2
 		self.number_of_ta_chunks = int((self.number_of_literals-1)//32 + 1)
 
-		self.number_of_message_features = self.message_size
+		self.number_of_message_features = self.message_size + self.number_of_edge_types
 #		self.number_of_message_literals = self.number_of_message_features*2
 		self.number_of_message_literals = self.number_of_message_features
 		self.number_of_message_chunks = int((self.number_of_message_literals-1)//32 + 1)
