@@ -267,7 +267,7 @@ code_update = """
 
                 int local_clipped_class_sum = 0;
                 if (clause_node[clause] != -1) {
-                    int local_clipped_class_sum = __popc(global_clause_node_output[clause*number_of_nodes + clause_node[clause]]);
+                    local_clipped_class_sum = __popc(global_clause_node_output[clause*number_of_nodes + clause_node[clause]]);
                     local_clipped_class_sum = local_clipped_class_sum > THRESHOLD_LOCAL ? THRESHOLD_LOCAL : local_clipped_class_sum;
                 }
 
@@ -340,7 +340,7 @@ code_update = """
 
                 int local_clipped_class_sum = 0;
                 if (clause_node[clause] != -1) {
-                    int local_clipped_class_sum = __popc(global_clause_node_output[clause*number_of_nodes + clause_node[clause]]);
+                    local_clipped_class_sum = __popc(global_clause_node_output[clause*number_of_nodes + clause_node[clause]]);
                     local_clipped_class_sum = local_clipped_class_sum > THRESHOLD_LOCAL ? THRESHOLD_LOCAL : local_clipped_class_sum;
                 }
 
