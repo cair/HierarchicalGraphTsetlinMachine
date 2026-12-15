@@ -23,14 +23,6 @@ code_header = """
     
     #define INT_SIZE 32
 
-    #define TA_CHUNKS (((LITERALS-1)/INT_SIZE + 1))
-    #define CLAUSE_CHUNKS ((CLAUSES-1)/INT_SIZE + 1)
-
-    //#define MESSAGE_LITERALS (MESSAGE_SIZE*2)
-    #define MESSAGE_FEATURES (MESSAGE_SIZE + EDGE_TYPES)
-    #define MESSAGE_LITERALS (MESSAGE_SIZE + EDGE_TYPES)
-    #define MESSAGE_CHUNKS (((MESSAGE_LITERALS-1)/INT_SIZE + 1))
-
     #if (LITERALS % 32 != 0)
     #define FILTER (~(0xffffffff << (LITERALS % INT_SIZE)))
     #else
