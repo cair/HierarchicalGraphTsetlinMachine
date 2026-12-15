@@ -31,6 +31,7 @@ def default_args(**kwargs):
     parser.add_argument("--noise", default=0.01, type=float)
     parser.add_argument("--number-of-examples", default=5000, type=int)
     parser.add_argument("--max-included-literals", default=32, type=int)
+    parser.add_argument('--one-hot-encoding', dest='one_hot_encoding', default=False, action='store_true')
 
     args = parser.parse_args()
     for key, value in kwargs.items():
