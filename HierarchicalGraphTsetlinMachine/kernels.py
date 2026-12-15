@@ -239,7 +239,6 @@ code_update = """
             int *clause_weights,
             unsigned int *global_clause_node_output,
             int *class_sum,
-            int *clause_output_sum,
             int *y,
             int example,
             int number_of_nodes,
@@ -276,11 +275,6 @@ code_update = """
                     
                     int feedback = target[class_id]*sign;   // +1 Type I, -1 Type II
                     
-                    float global_update_p = 1.0;
-                    if (*clause_output_sum > 1) {
-                        global_update_p *= 1.0/(*clause_output_sum);
-                    }
-
                     float local_update_p = 1.0;
                     
                     if (clause_node[clause] != -1) {
@@ -294,7 +288,7 @@ code_update = """
                     //}
 
                     if ((target[class_id] == 1 || curand_uniform(&localState) <= 1.0*Q/max(1, CLASSES-1))
-                        && (curand_uniform(&localState) <= global_update_p)
+                        && (curand_uniform(&localState) <= 1.0*absolute_prediction_error[class_id]/(2*THRESHOLD))
                         && (curand_uniform(&localState) <= local_update_p)
                     ) {
                         update_clause_message(
@@ -320,7 +314,6 @@ code_update = """
             int *clause_weights,
             unsigned int *global_clause_node_output,
             int *class_sum,
-            int *clause_output_sum,
             int *y,
             int example,
             int number_of_nodes,
@@ -361,25 +354,20 @@ code_update = """
                     
                     int feedback = target[class_id]*sign; // +1 Type I, -1 Type II
                  
-                    float global_update_p = 1.0;
-                    if (*clause_output_sum > 1) {
-                        global_update_p *= 1.0/(*clause_output_sum);
-                    }
-
                     float local_update_p = 1.0;
 
                     if (clause_node[clause] != -1) {
                         local_update_p *= 1.0 / true_or_alternatives;
                     }
                     
-//                    if (feedback > 0 && (clause_node[clause] != -1) && (global_clause_node_output[clause*number_of_nodes + clause_node[clause]] & (1u << or_alternative))) {
-//                        local_update_p *= 1.0 / true_or_alternatives;
-//                    } else if (feedback < 0) {
-//                        local_update_p *= 1.0 / true_or_alternatives;
-//                    }
+                    //if (feedback > 0 && (clause_node[clause] != -1) && (global_clause_node_output[clause*number_of_nodes + clause_node[clause]] & (1u << or_alternative))) {
+                    //    local_update_p *= 1.0 / true_or_alternatives;
+                    //} else if (feedback < 0) {
+                    //    local_update_p *= 1.0 / true_or_alternatives;
+                    //}
 
                     if ((target[class_id] == 1 || curand_uniform(&localState) <= 1.0*Q/max(1, CLASSES-1))
-                        && (curand_uniform(&localState) <= global_update_p)
+                        && (curand_uniform(&localState) <= 1.0*absolute_prediction_error[class_id]/(2*THRESHOLD))
                         && (curand_uniform(&localState) <= local_update_p)
                     ) {
                         update_clause(
@@ -405,11 +393,9 @@ code_evaluate = """
     {
         __global__ void evaluate(
             unsigned int *global_clause_node_output,
-            int *global_clause_output,
             int *clause_weights,
             int number_of_nodes,
             int *class_sum,
-            int *clause_output_sum,
             int clause_output_stride
         )
         {
@@ -432,15 +418,11 @@ code_evaluate = """
                     }
                 }
 
-                global_clause_output[clause] = clause_output;
-
                 if (clause_output > 0) {
                     for (int class_id = 0; class_id < CLASSES; ++class_id) {
                         int clause_weight = clause_weights[class_id*CLAUSES + clause];
                         atomicAdd(&class_sum[class_id], clause_weight*clause_output);                 
                     }
-
-                    atomicAdd(clause_output_sum, clause_output);  
                 }
             }
         }
