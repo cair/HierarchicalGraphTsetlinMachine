@@ -147,7 +147,7 @@ tm = MultiClassGraphTsetlinMachine(
     message_size = args.message_size,
     message_bits = args.message_bits,
     one_hot_encoding=True,
-    max_included_literals = args.max_included_literals,
+    literal_budget = args.max_included_literals,
     double_hashing = args.double_hashing
 )
 
