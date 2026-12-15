@@ -621,8 +621,8 @@ code_evaluate = """
                                 clause_X_int[EDGE_TYPES + destination_node * MESSAGE_LITERALS + shifted_bit] = 1;
                                 //clause_X_int[EDGE_TYPES + destination_node * MESSAGE_LITERALS + MESSAGE_FEATURES + shifted_bit] = 0;
 
-                                clause_X_int[destination_node * MESSAGE_LITERALS + edge_type] = 1;
-                                //clause_X_int[destination_node * MESSAGE_LITERALS + MESSAGE_FEATURES + edge_type] = 0;
+                                //clause_X_int[destination_node * MESSAGE_LITERALS + edge_type] = 1;
+                                clause_X_int[destination_node * MESSAGE_LITERALS + MESSAGE_FEATURES + edge_type] = 0;
                                 
                                 //clause_X_int[EDGE_TYPES + destination_node * MESSAGE_LITERALS + shifted_bit] = 1;
                                 //clause_X_int[destination_node * MESSAGE_LITERALS + edge_type] = 0;
