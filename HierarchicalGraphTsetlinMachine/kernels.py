@@ -21,6 +21,8 @@
 code_header = """
     #include <curand_kernel.h>
     
+    #define THRESHOLD_LOCAL 4
+
     #define INT_SIZE 32
 
     #if (LITERALS % 32 != 0)
@@ -262,8 +264,9 @@ code_update = """
                 int clause = clause_or_alternative / OR_ALTERNATIVES;
                 int or_alternative = clause_or_alternative % OR_ALTERNATIVES;
 
-                int local_clipped_class_sum = clip_class_sum(__popc(global_clause_node_output[clause*number_of_nodes + clause_node[clause]]));
-                int local_prediction_error = THRESHOLD - local_clipped_class_sum;
+                int local_clipped_class_sum = __popc(global_clause_node_output[clause*number_of_nodes + clause_node[clause]]);
+                local_clipped_class_sum = THRESHOLD_LOCAL if local_clipped_class_sum > THRESHOLD_LOCAL;
+                int local_prediction_error = THRESHOLD_LOCAL - local_clipped_class_sum;
 
                 unsigned int *ta_state = &global_ta_state[clause*OR_ALTERNATIVES*MESSAGE_CHUNKS*STATE_BITS + or_alternative*MESSAGE_CHUNKS*STATE_BITS];
 
@@ -272,7 +275,7 @@ code_update = """
 
                     if ((target[class_id] == 1 || curand_uniform(&localState) <= 1.0*Q/max(1, CLASSES-1))
                         && (curand_uniform(&localState) <= 1.0*absolute_prediction_error[class_id]/(2*THRESHOLD))
-                        && (curand_uniform(&localState) <= 1.0*local_prediction_error/THRESHOLD)
+                        && (curand_uniform(&localState) <= 1.0*local_prediction_error/THRESHOLD_LOCAL)
 
                     ) {
                         update_clause_message(
@@ -326,8 +329,9 @@ code_update = """
                 int clause = clause_or_alternative / OR_ALTERNATIVES;
                 int or_alternative = clause_or_alternative % OR_ALTERNATIVES;
 
-                int local_clipped_class_sum = clip_class_sum(__popc(global_clause_node_output[clause*number_of_nodes + clause_node[clause]]));
-                int local_prediction_error = THRESHOLD - local_clipped_class_sum;
+                int local_clipped_class_sum = __popc(global_clause_node_output[clause*number_of_nodes + clause_node[clause]]);
+                local_clipped_class_sum = THRESHOLD_LOCAL if local_clipped_class_sum > THRESHOLD_LOCAL;
+                int local_prediction_error = THRESHOLD_LOCAL - local_clipped_class_sum;
 
                 unsigned int *ta_state = &global_ta_state[clause*OR_ALTERNATIVES*TA_CHUNKS*STATE_BITS + or_alternative*TA_CHUNKS*STATE_BITS];
 
@@ -336,7 +340,7 @@ code_update = """
 
                     if ((target[class_id] == 1 || curand_uniform(&localState) <= 1.0*Q/max(1, CLASSES-1))
                         && (curand_uniform(&localState) <= 1.0*absolute_prediction_error[class_id]/(2*THRESHOLD))
-                        && (curand_uniform(&localState) <= 1.0*local_prediction_error/THRESHOLD)
+                        && (curand_uniform(&localState) <= 1.0*local_prediction_error/THRESHOLD_LOCAL)
                     ) {
                         update_clause(
                             &localState,
