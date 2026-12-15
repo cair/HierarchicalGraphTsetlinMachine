@@ -265,7 +265,7 @@ code_update = """
                 int or_alternative = clause_or_alternative % OR_ALTERNATIVES;
 
                 int local_clipped_class_sum = __popc(global_clause_node_output[clause*number_of_nodes + clause_node[clause]]);
-                local_clipped_class_sum = THRESHOLD_LOCAL if local_clipped_class_sum > THRESHOLD_LOCAL;
+                local_clipped_class_sum = local_clipped_class_sum > THRESHOLD_LOCAL ? THRESHOLD_LOCAL : local_clipped_class_sum;
                 int local_prediction_error = THRESHOLD_LOCAL - local_clipped_class_sum;
 
                 unsigned int *ta_state = &global_ta_state[clause*OR_ALTERNATIVES*MESSAGE_CHUNKS*STATE_BITS + or_alternative*MESSAGE_CHUNKS*STATE_BITS];
@@ -330,7 +330,7 @@ code_update = """
                 int or_alternative = clause_or_alternative % OR_ALTERNATIVES;
 
                 int local_clipped_class_sum = __popc(global_clause_node_output[clause*number_of_nodes + clause_node[clause]]);
-                local_clipped_class_sum = THRESHOLD_LOCAL if local_clipped_class_sum > THRESHOLD_LOCAL;
+                local_clipped_class_sum = local_clipped_class_sum > THRESHOLD_LOCAL ? THRESHOLD_LOCAL : local_clipped_class_sum;
                 int local_prediction_error = THRESHOLD_LOCAL - local_clipped_class_sum;
 
                 unsigned int *ta_state = &global_ta_state[clause*OR_ALTERNATIVES*TA_CHUNKS*STATE_BITS + or_alternative*TA_CHUNKS*STATE_BITS];
