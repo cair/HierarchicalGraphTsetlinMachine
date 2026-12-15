@@ -278,7 +278,7 @@ code_update = """
                     
                     int feedback = target[class_id]*sign;   // +1 Type I, -1 Type II
                     
-                    int local_prediction_error = feedback > 0 ? THRESHOLD_LOCAL - local_sum : local_sum;
+                    int local_prediction_error = feedback > 0 ? THRESHOLD_LOCAL - local_clipped_class_sum : local_clipped_class_sum;
 
                     //int local_prediction_error = abs(target[class_id]*sign*THRESHOLD_LOCAL - local_clipped_class_sum);
 
@@ -349,9 +349,9 @@ code_update = """
                 for (int class_id = 0; class_id < CLASSES; ++class_id) {
                     int sign = (clause_weights[class_id*CLAUSES + clause] >= 0) - (clause_weights[class_id*CLAUSES + clause] < 0);
                     
-                    int feedback = target[class_id]*sign;   // +1 Type I, -1 Type II
+                    int feedback = target[class_id]*sign; // +1 Type I, -1 Type II
                     
-                    int local_prediction_error = feedback > 0 ? THRESHOLD_LOCAL - local_sum : local_sum;
+                    int local_prediction_error = feedback > 0 ? THRESHOLD_LOCAL - local_clipped_class_sum : local_clipped_class_sum;
 
                     if ((target[class_id] == 1 || curand_uniform(&localState) <= 1.0*Q/max(1, CLASSES-1))
                         && (curand_uniform(&localState) <= 1.0*absolute_prediction_error[class_id]/(2*THRESHOLD))
