@@ -276,6 +276,11 @@ code_update = """
                     
                     int feedback = target[class_id]*sign;   // +1 Type I, -1 Type II
                     
+                    float global_update_p = 1.0;
+                    if (*clause_output_sum > 1) {
+                        global_update_p *= 1.0/(*clause_output_sum);
+                    }
+
                     float local_update_p = 1.0;
                     
                     if (clause_node[clause] != -1) {
@@ -289,7 +294,7 @@ code_update = """
                     //}
 
                     if ((target[class_id] == 1 || curand_uniform(&localState) <= 1.0*Q/max(1, CLASSES-1))
-                        && (curand_uniform(&localState) <= 1.0*absolute_prediction_error[class_id]/(2*THRESHOLD))
+                        && (curand_uniform(&localState) <= global_update_p)
                         && (curand_uniform(&localState) <= local_update_p)
                     ) {
                         update_clause_message(
@@ -356,6 +361,11 @@ code_update = """
                     
                     int feedback = target[class_id]*sign; // +1 Type I, -1 Type II
                  
+                    float global_update_p = 1.0;
+                    if (*clause_output_sum > 1) {
+                        global_update_p *= 1.0/(*clause_output_sum);
+                    }
+
                     float local_update_p = 1.0;
 
                     if (clause_node[clause] != -1) {
@@ -369,7 +379,7 @@ code_update = """
 //                    }
 
                     if ((target[class_id] == 1 || curand_uniform(&localState) <= 1.0*Q/max(1, CLASSES-1))
-                        && (curand_uniform(&localState) <= 1.0*absolute_prediction_error[class_id]/(2*THRESHOLD))
+                        && (curand_uniform(&localState) <= global_update_p)
                         && (curand_uniform(&localState) <= local_update_p)
                     ) {
                         update_clause(
