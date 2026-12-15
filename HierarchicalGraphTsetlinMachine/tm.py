@@ -128,10 +128,6 @@ class CommonTsetlinMachine():
 		self.clause_weights_gpu = cuda.mem_alloc(self.number_of_outputs * self.number_of_clauses * 4)
 
 		self.class_sum_gpu = cuda.mem_alloc(self.number_of_outputs*4)
-		self.clause_output_sum_gpu = cuda.mem_alloc(4)
-		
-		self.clause_output_gpu = cuda.mem_alloc(int(self.number_of_clauses) * 4)
-
 		self.clause_node_gpu = cuda.mem_alloc(int(self.number_of_clauses) * 4)
 		self.hypervectors_gpu = cuda.mem_alloc(self.hypervectors.nbytes)
 		cuda.memcpy_htod(self.hypervectors_gpu, self.hypervectors)
@@ -496,14 +492,14 @@ class CommonTsetlinMachine():
 
 		mod_update = SourceModule(parameters + kernels.code_header + kernels.code_update, no_extern_c=True)
 		self.update = mod_update.get_function("update")
-		self.update.prepare("PfPPPPPPiiiPP")
+		self.update.prepare("PfPPPPPiiiPP")
 
 		self.update_message = mod_update.get_function("update_message")
-		self.update_message.prepare("PfPPPPPPiiPP")
+		self.update_message.prepare("PfPPPPPiiPP")
 
 		mod_evaluate = SourceModule(parameters + kernels.code_header + kernels.code_evaluate, no_extern_c=True)
 		self.evaluate = mod_evaluate.get_function("evaluate")
-		self.evaluate.prepare("PPPiPPi")
+		self.evaluate.prepare("PPiPi")
 
 		self.select_clause_node = mod_evaluate.get_function("select_clause_node")
 		self.select_clause_node.prepare("PPiP")
@@ -600,7 +596,6 @@ class CommonTsetlinMachine():
 	):
 		class_sum = np.zeros(self.number_of_outputs).astype(np.int32)
 		cuda.memcpy_htod(self.class_sum_gpu, class_sum)
-		cuda.memcpy_htod(self.clause_output_sum_gpu, np.zeros(1).astype(np.int32))
 
 		# Calculate messages to be submitted from layer one
 		self.calculate_messages.prepared_call(
@@ -667,11 +662,9 @@ class CommonTsetlinMachine():
 			self.grid,
 			self.block,
 			clause_node_output_base,
-			self.clause_output_gpu,
 			self.clause_weights_gpu,
 			number_of_graph_nodes,
 			self.class_sum_gpu,
-			self.clause_output_sum_gpu,
 			clause_output_stride
 		)
 
@@ -683,6 +676,9 @@ class CommonTsetlinMachine():
 		class_sum = np.zeros(self.number_of_outputs).astype(np.int32)
 		for epoch in range(epochs):
 			for e in range(graphs.number_of_graphs):
+				class_sum[:] = 0
+				cuda.memcpy_htod(self.class_sum_gpu, class_sum)
+
 				### Inference 
 
 				self._evaluate(
@@ -722,7 +718,6 @@ class CommonTsetlinMachine():
 					self.clause_weights_gpu,
 					self.clause_node_output_train_gpu_array[0],
 					self.class_sum_gpu,
-					self.clause_output_sum_gpu,
 					self.encoded_Y_gpu,
 					np.int32(e),
 					np.int32(graphs.number_of_graph_nodes[e]),
@@ -742,7 +737,6 @@ class CommonTsetlinMachine():
 						self.clause_weights_gpu,
 						self.clause_node_output_train_gpu_array[depth+1],
 						self.class_sum_gpu,
-						self.clause_output_sum_gpu,
 						self.encoded_Y_gpu,
 						np.int32(e),
 						np.int32(graphs.number_of_graph_nodes[e]),
