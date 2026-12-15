@@ -278,13 +278,13 @@ code_update = """
                     
                     int feedback = target[class_id]*sign;   // +1 Type I, -1 Type II
                     
-                    float local_update_p = feedback > 0 ? 1.0*(THRESHOLD_LOCAL - local_clipped_class_sum)/THRESHOLD_LOCAL : 1.0;
+                    int local_prediction_error = feedback > 0 ? THRESHOLD_LOCAL - local_clipped_class_sum : local_clipped_class_sum;
 
                     //int local_prediction_error = abs(target[class_id]*sign*THRESHOLD_LOCAL - local_clipped_class_sum);
 
                     if ((target[class_id] == 1 || curand_uniform(&localState) <= 1.0*Q/max(1, CLASSES-1))
                         && (curand_uniform(&localState) <= 1.0*absolute_prediction_error[class_id]/(2*THRESHOLD))
-                        && (curand_uniform(&localState) <= local_update_p)
+                        && (curand_uniform(&localState) <= 1.0*local_prediction_error/THRESHOLD_LOCAL)
 
                     ) {
                         update_clause_message(
@@ -351,11 +351,11 @@ code_update = """
                     
                     int feedback = target[class_id]*sign; // +1 Type I, -1 Type II
                     
-                    float local_update_p = feedback > 0 ? 1.0*(THRESHOLD_LOCAL - local_clipped_class_sum)/THRESHOLD_LOCAL : 1.0;
+                    int local_prediction_error = feedback > 0 ? THRESHOLD_LOCAL - local_clipped_class_sum : local_clipped_class_sum;
 
                     if ((target[class_id] == 1 || curand_uniform(&localState) <= 1.0*Q/max(1, CLASSES-1))
                         && (curand_uniform(&localState) <= 1.0*absolute_prediction_error[class_id]/(2*THRESHOLD))
-                        && (curand_uniform(&localState) <= local_update_p)
+                        && (curand_uniform(&localState) <= 1.0*local_prediction_error/THRESHOLD_LOCAL)
                     ) {
                         update_clause(
                             &localState,
