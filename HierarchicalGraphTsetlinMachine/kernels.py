@@ -276,7 +276,7 @@ code_update = """
                     
                     int feedback = target[class_id]*sign;   // +1 Type I, -1 Type II
                     
-                    float global_update_p = 0.1;
+                    float global_update_p = 1.0;
                     if (*clause_output_sum > 1) {
                         global_update_p *= 1.0/(*clause_output_sum);
                     }
@@ -361,7 +361,7 @@ code_update = """
                     
                     int feedback = target[class_id]*sign; // +1 Type I, -1 Type II
                  
-                    float global_update_p = 0.1;
+                    float global_update_p = 1.0;
                     if (*clause_output_sum > 1) {
                         global_update_p *= 1.0/(*clause_output_sum);
                     }
