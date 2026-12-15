@@ -30,7 +30,7 @@ def default_args(**kwargs):
     parser.add_argument('--double-hashing', dest='double_hashing', default=False, action='store_true')
     parser.add_argument("--noise", default=0.01, type=float)
     parser.add_argument("--number-of-examples", default=5000, type=int)
-    parser.add_argument("--max-included-literals", default=32, type=int)
+    parser.add_argument("--literal-budget", default=32, type=int)
     parser.add_argument('--one-hot-encoding', dest='one_hot_encoding', default=False, action='store_true')
 
     args = parser.parse_args()
@@ -148,7 +148,7 @@ tm = MultiClassGraphTsetlinMachine(
     message_size = args.message_size,
     message_bits = args.message_bits,
     one_hot_encoding=True,
-    literal_budget = args.max_included_literals,
+    literal_budget = args.literal_budget,
     double_hashing = args.double_hashing
 )
 

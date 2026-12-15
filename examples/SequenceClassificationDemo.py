@@ -24,7 +24,7 @@ def default_args(**kwargs):
     parser.add_argument("--number-of-examples", default=40000, type=int)
     parser.add_argument("--number-of-classes", default=3, type=int)
     parser.add_argument("--max-sequence-length", default=10, type=int)
-    parser.add_argument("--max-included-literals", default=None, type=int)
+    parser.add_argument("--literal-budget", default=None, type=int)
 
     args = parser.parse_args()
     for key, value in kwargs.items():
@@ -128,7 +128,7 @@ tm = MultiClassGraphTsetlinMachine(
     depth = args.depth,
     message_size = args.message_size,
     message_bits = args.message_bits,
-    literal_budget = args.max_included_literals,
+    literal_budget = args.literal_budget,
     double_hashing = args.double_hashing,
     one_hot_encoding = args.one_hot_encoding,
 )
