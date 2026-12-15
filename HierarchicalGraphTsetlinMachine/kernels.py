@@ -430,7 +430,7 @@ code_evaluate = """
                         atomicAdd(&class_sum[class_id], clause_weight*clause_output);                 
                     }
 
-                    atomicAdd(&clause_output_sum, clause_output);  
+                    atomicAdd(clause_output_sum, clause_output);  
                 }
             }
         }
