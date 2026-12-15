@@ -272,7 +272,7 @@ code_update = """
 
                     if ((target[class_id] == 1 || curand_uniform(&localState) <= 1.0*Q/max(1, CLASSES-1))
                         && (curand_uniform(&localState) <= 1.0*absolute_prediction_error[class_id]/(2*THRESHOLD))
-                        && (curand_uniform(&localState) <= 1.0*local_prediction_error[class_id]/THRESHOLD)
+                        && (curand_uniform(&localState) <= 1.0*local_prediction_error/THRESHOLD)
 
                     ) {
                         update_clause_message(
@@ -336,7 +336,7 @@ code_update = """
 
                     if ((target[class_id] == 1 || curand_uniform(&localState) <= 1.0*Q/max(1, CLASSES-1))
                         && (curand_uniform(&localState) <= 1.0*absolute_prediction_error[class_id]/(2*THRESHOLD))
-                        && (curand_uniform(&localState) <= 1.0*local_prediction_error[class_id]/THRESHOLD)
+                        && (curand_uniform(&localState) <= 1.0*local_prediction_error/THRESHOLD)
                     ) {
                         update_clause(
                             &localState,
